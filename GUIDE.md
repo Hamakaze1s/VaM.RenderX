@@ -15,20 +15,21 @@ Start with a separate VaM 1.x x64 copy. Exit every VaM process, including deskto
 
 ## Upgrade
 
-You can upgrade from alpha.1 without uninstalling it. Keep the old installer in case you want to switch back.
+1. Close VaM and the old installer. Download the new Windows x64 ZIP from [Releases](https://github.com/Hamakaze1s/VaM.RenderX/releases) and extract it to a new folder outside the game. Keep the old installer in case you want to switch back.
+2. Run the new `RenderX.Setup.exe` and select the same `VaM.exe` you used before. To update only RenderX, choose **Skip and keep existing settings**. Your NR runtimes and settings will be preserved.
+3. Click **Upgrade to…** and confirm. When Setup finishes, click **Check**. Use the new installer to launch VR from now on.
 
-1. Close all VaM windows and the old installer. Extract the [alpha.2 Windows x64 ZIP](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.2) to a new folder outside the game.
-2. Run the new `RenderX.Setup.exe` and select the same `VaM.exe` you used before. Look for **Upgrade to v0.1.0-alpha.2**. If you see **Install RenderX**, check that you selected the right copy of VaM.
-3. To update only RenderX, choose **Skip and keep existing settings**. Setup keeps your NR runtimes, settings and shared BepInEx installation. Click **Upgrade to v0.1.0-alpha.2** and confirm.
-4. Click **Check** when the upgrade finishes. Use the new installer to **Launch VR** from now on. If another plugin changed a managed file, back it up and resolve the conflict before proceeding.
+If you only see **Install RenderX**, check that you selected the right copy of VaM. If Setup cannot recognize your version, check the [changelog](CHANGELOG.md) for version-specific instructions before making any changes.
 
-**Interrupted upgrade** — Keep `RenderX-stage-*`, exit VaM, select the same folder in the installer that was interrupted and click **Recover**. You can then retry the upgrade.
+**Interrupted upgrade** — Keep the `RenderX-stage-*` folder. Close VaM, select the same folder in the installer that ran the upgrade and click **Recover**. You can then retry the upgrade.
 
-**Downgrade after a successful upgrade** — Choose **Uninstall** in alpha.2 Setup, then reinstall with the [alpha.1 installer](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.1). Settings and NR files are kept. The older installer cannot overwrite alpha.2 directly.
+**Return to an older version** — Click **Uninstall** in the current installer, then reinstall with the older installer. Uninstalling keeps your settings and NR runtimes.
 
 ## Desktop mode
 
-Use VaM's `VaM (Desktop Mode).bat` to go straight to desktop mode. Starting in alpha.2, opening `VaM.exe` without an available OpenXR headset lets Unity fall back to desktop. On alpha.1, use the desktop script if you see `XR_ERROR_FORM_FACTOR_UNAVAILABLE`. Use **Launch VR** for VR frame generation.
+Run `VaM (Desktop Mode).bat` to start directly in desktop mode. If you open `VaM.exe` without an available headset, VaM can also fall back to desktop mode.
+
+RenderX automatically disables frame generation and DLSS NR in desktop mode. We plan to add desktop support in a future release.
 
 ## Hardware and runtime choice
 

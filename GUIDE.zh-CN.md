@@ -15,20 +15,21 @@
 
 ## 升级
 
-从 alpha.1 升级到 alpha.2 无需先卸载。保留旧安装器，便于退回旧版。
+1. 退出 VaM 和旧安装器。从[发布页](https://github.com/Hamakaze1s/VaM.RenderX/releases)下载新版 Windows x64 安装包，解压到游戏目录外的新文件夹。保留旧安装器，方便回退。
+2. 运行新版 `RenderX.Setup.exe`，选择原来的 `VaM.exe`。如果只想更新插件，选**跳过，保留现有选择**，已有 NR 运行库和配置会保留。
+3. 点击**升级到…**并确认。完成后点击**检查**。以后用新版安装器启动 VR。
 
-1. 关闭所有 VaM 窗口和旧安装器。下载 [alpha.2 的 Windows x64 ZIP](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.2)，解压到游戏目录外的新文件夹。
-2. 运行新文件夹中的 `RenderX.Setup.exe`，选择上次安装时的 `VaM.exe`。应看到**升级到 v0.1.0-alpha.2**。若只显示**安装 RenderX**，先确认是否选对了游戏副本。
-3. 只更新插件时选**跳过，保留现有选择**。已安装的 NR 运行库、配置和共享 BepInEx 会保留。点击**升级到 v0.1.0-alpha.2**并确认。
-4. 完成后点击**检查**。以后用新版安装器**启动 VR**。若文件被其他插件修改，先备份并排查冲突，不要手动覆盖 DLL。
+如果只看到**安装 RenderX**，先确认选对了游戏副本。若安装器无法识别旧版本，请查看[更新日志](CHANGELOG.zh-CN.md)中的版本说明，避免手动覆盖 DLL。
 
-**升级被中断**时保留 `RenderX-stage-*`，关闭 VaM，用发生中断的安装器选择同一目录，点击**中断恢复**。恢复后可重试升级。
+**升级中断**时，保留 `RenderX-stage-*` 文件夹。关闭 VaM，用刚才执行升级的安装器选择同一目录，点击**中断恢复**。恢复后可以重试。
 
-**升级成功后想退回 alpha.1**，先用 alpha.2 安装器**卸载**，再用 [alpha.1 安装器](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.1) 重装。配置与 NR 文件保留。旧安装器无法直接覆盖新版。
+**退回旧版**时，先用当前版本的安装器点击**卸载**，再用旧版安装器重装。卸载会保留配置和 NR 运行库。
 
 ## 桌面模式
 
-要直接进入桌面，请用游戏自带的 `VaM (Desktop Mode).bat`。从 alpha.2 起，双击 `VaM.exe` 时若 OpenXR 找不到头显，Unity 可以回退到桌面。alpha.1 用户遇到 `XR_ERROR_FORM_FACTOR_UNAVAILABLE` 时先用桌面脚本。VR 插帧需要通过安装器启动 VR。
+运行游戏自带的 `VaM (Desktop Mode).bat` 可直接进入桌面模式。双击 `VaM.exe` 时，如果找不到可用头显，游戏也可以回退到桌面模式。
+
+桌面模式下，RenderX 会自动停用插帧和 DLSS NR。我们计划在后续版本中适配桌面模式。
 
 ## 显卡与运行库
 
