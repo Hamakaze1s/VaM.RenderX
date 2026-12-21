@@ -2,29 +2,54 @@
 
 [简体中文](GUIDE.zh-CN.md) · [Bug report](.github/ISSUE_TEMPLATE/bug.md) · [Licenses](THIRD_PARTY_NOTICES.md)
 
+## Before you start
+
+- A Windows x64 PC and VaM 1.x x64.
+- The stock `VaM_Data/Plugins/openvr_api.dll` from the game. If you installed OpenComposite or another OpenVR replacement, restore it with its own tool first. Do not delete DLLs you don't recognize.
+- A VR headset connected through [Virtual Desktop](https://www.vrdesktop.net/).
+- DLSS NR needs an NVIDIA RTX GPU. See [Hardware and runtime choice](#hardware-and-runtime-choice).
+- For your first try, consider a separate copy of VaM before installing into the copy you play with.
+
 ## First install
 
-Download the Windows x64 ZIP from [Releases](https://github.com/Hamakaze1s/VaM.RenderX/releases) and extract it before opening Setup. The ZIP includes SHA-256 hashes for the installer and its components. The installer is unsigned.
+1. Download the latest Windows x64 ZIP from [Releases](https://github.com/Hamakaze1s/VaM.RenderX/releases) and extract it to a folder outside the game. Keep that folder: you use it to launch, upgrade and uninstall. The installer is unsigned. The ZIP includes a SHA-256 manifest.
+2. Close every VaM process, including desktop mode. Run `RenderX.Setup.exe` and click **Select VaM.exe**.
+   - Setup keeps an existing BepInEx 5 x64 installation. If there is none, it installs one after you confirm.
+3. Choose an NR runtime, or skip it and add one later.
+4. Click **Install RenderX**, check the folder and components, and confirm. Setup backs up the stock OpenVR file, replaces it with the RenderX version and installs the plugins.
 
-Start with a separate VaM 1.x x64 copy. Exit every VaM process, including desktop instances. Keep the installer for launching VR, upgrading, recovery and removal. This build recognizes the tested stock OpenVR binary (SHA-256 prefix 74EEB0C9). Restore third-party OpenVR replacements or proxy loaders with their original tools before continuing. Keep a backup of any files you changed.
+## Launching VR
 
-1. Run `RenderX.Setup.exe` and browse to `VaM.exe`. Setup keeps a compatible BepInEx 5 x64 installation. If missing, it offers to install the shared loader.
-2. Choose an optional NR runtime or skip it. Click **Install RenderX** and confirm the directory and components. Setup backs up OpenVR, replaces it in this game directory, and installs the plugins before processing NR. Existing models are checked locally.
-3. Connect Quest 3 through Virtual Desktop. Start with SSW off. Use **Launch VR** to activate the private OpenXR layer for this process. Direct game launches and other launchers are outside this tested flow. No separate OFXR tray is needed.
-4. Complete VaM’s first-run prompts before opening its normal menu. Press B or Y for VaM’s menu. Select **RenderX** on the right. Under **Frames**, try Hybrid first, then DLSS FG. Loss of camera data can switch generation back to Hybrid. Under **DLSS NR**, enable neural rendering manually and start with a low processing resolution. Installing a runtime leaves NR activation under your control. Use **Overlay** to compare game and output FPS. Headset Hz shows the display target.
+1. Start Virtual Desktop and connect to your PC. Turning off SSW in Virtual Desktop is recommended, since it overlaps with frame generation.
+2. Click **Launch VR** in Setup.
+
+Frame generation and NR only work when VaM is launched from Setup. Setup loads the frame generation components for that game process only, so other games are not affected. Opening `VaM.exe` directly, using the game's .bat files or launching from Virtual Desktop's game list starts VaM without them. No separate OFXR tray is needed.
+
+To skip opening Setup each time, create a desktop shortcut with this target:
+
+```
+"<Setup folder>\RenderX.Setup.exe" launch "<VaM folder>"
+```
+
+The shortcut shows no message if launching fails. If nothing happens, open Setup and click **Launch VR** to see the reason.
+
+## In-game settings
+
+On your first visit, complete VaM's own first-run prompts. Then press B or Y to open VaM's menu and select **RenderX** on the right.
+
+- **Frames**: start with Hybrid, then try DLSS FG. If camera motion data is lost, generation switches back to Hybrid automatically.
+- **DLSS NR**: installing a runtime does not turn NR on. Enable it yourself and start with a low processing resolution.
+- **Overlay**: shows game FPS, output FPS and status. Headset Hz is the display target, not the measured frame rate.
 
 ## Upgrade
 
-1. Close VaM and the old installer. Download the new Windows x64 ZIP from [Releases](https://github.com/Hamakaze1s/VaM.RenderX/releases) and extract it to a new folder outside the game. Keep the old installer in case you want to switch back.
-2. Run the new `RenderX.Setup.exe` and select the same `VaM.exe` you used before. To update only RenderX, choose **Skip and keep existing settings**. Your NR runtimes and settings will be preserved.
-3. Click **Upgrade to…** and confirm. When Setup finishes, click **Check**. Use the new installer to launch VR from now on.
+1. Close VaM and the old Setup. Download the new ZIP from [Releases](https://github.com/Hamakaze1s/VaM.RenderX/releases) and extract it to a new folder. Keep the old folder in case you want to go back.
+2. Run the new `RenderX.Setup.exe` and select the same `VaM.exe`. To update only RenderX, choose **Skip and keep existing settings** for NR. Your runtimes and settings are kept.
+3. Click **Upgrade to…** and confirm. When it finishes, click **Check**. Launch VR from the new Setup from now on.
 
-If you only see **Install RenderX**, check that you selected the right copy of VaM. If Setup cannot recognize your version, check the [changelog](CHANGELOG.md) for version-specific instructions before making any changes.
-
-**Interrupted upgrade** — Keep the `RenderX-stage-*` folder. Close VaM, select the same folder in the installer that ran the upgrade and click **Recover**. You can then retry the upgrade.
-
-**Return to an older version** — Click **Uninstall** in the current installer, then reinstall with the older installer. Uninstalling keeps your settings and NR runtimes.
-
+- If the button says **Install RenderX** instead of **Upgrade to…**, check that you selected the right copy of VaM. If Setup still does not recognize the installed version, read that version's notes in the [changelog](CHANGELOG.md) before changing anything. Do not overwrite DLLs by hand.
+- **Interrupted upgrade**: keep the `RenderX-stage-*` folder in the game directory. Close VaM, select the same folder in the Setup that ran the upgrade, click **Recover**, then upgrade again.
+- **Going back to an older version**: click **Uninstall** in the current Setup, then install with the older Setup. Uninstalling keeps your settings and NR runtimes.
 ## Desktop mode
 
 Run `VaM (Desktop Mode).bat` to start directly in desktop mode. If you open `VaM.exe` without an available headset, VaM can also fall back to desktop mode.
@@ -46,6 +71,8 @@ The adapter also covers movement preferences, slider input, grab/trigger swap an
 | RTX 30 / A3000 Laptop | ShortFuse | Standalone inference tested on A3000 12 GB. VR untested on that machine |
 | RTX 20 | ShortFuse | Community guidance only |
 | Other or unknown | Skip NR | Other GPUs, headsets and streaming paths may vary |
+
+Tested so far: VaM 1.22, Quest 3 through Virtual Desktop (VDXR and SteamVR OpenXR runtimes), RTX 5070 Ti. Other headsets supported by Virtual Desktop should work the same way but have not been tested. Other streaming methods such as Link, Air Link and Steam Link, and wired headsets, are not currently supported.
 
 Check the rendering adapter on multi-GPU systems. ShortFuse is an unsigned third-party build. Proceed only if you trust its source. NR compatibility does not establish DLSS FG support. To add or select another runtime, close VaM, choose it and click **Update or apply**. With both installed you can switch from the in-game menu and restart VaM. Skipping preserves your current choice.
 
