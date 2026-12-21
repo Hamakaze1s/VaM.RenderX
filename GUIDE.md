@@ -31,6 +31,12 @@ Run `VaM (Desktop Mode).bat` to start directly in desktop mode. If you open `VaM
 
 RenderX automatically disables frame generation and DLSS NR in desktop mode. We plan to add desktop support in a future release.
 
+## Touch controllers
+
+With the original VaM Touch bindings, RenderX follows VaM's saved Oculus thumbstick preference. If pressing either stick grabs the world and you want to swap movement axes instead, close VaM and edit `BepInEx/config/local.renderx.cfg` after the first run. Under `[Input]`, set `Thumbstick = SwapAxis`. Other values are `GrabWorld`, `Both` and `VaM` (default). Restart VaM. Holding the stick down should switch only once.
+
+The adapter also covers movement preferences, slider input, grab/trigger swap and hand toggling. Quick teleport depends on the left menu button reaching the game. Custom action or Touch binding files skip the adapter. Set `TouchCompatibility = false` and restart to keep VaM's OpenVR controls.
+
 ## Hardware and runtime choice
 
 | GPU | Suggested NR runtime | Coverage |

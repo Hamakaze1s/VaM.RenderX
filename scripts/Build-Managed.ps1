@@ -17,10 +17,11 @@ if ($NrFault) {
     $flags = @('/define:NR_FAULT_TEST')
 } else { $flags = @() }
 $refs = foreach ($name in 'mscorlib', 'System', 'System.Core', 'UnityEngine', 'UnityEngine.CoreModule', 'UnityEngine.UI', 'UnityEngine.UIModule', 'UnityEngine.VRModule',
-    'UnityEngine.TextRenderingModule', 'UnityEngine.PhysicsModule', 'UnityEngine.ScreenCaptureModule', 'UnityEngine.ImageConversionModule', 'Assembly-CSharp') {
+    'UnityEngine.TextRenderingModule', 'UnityEngine.PhysicsModule', 'UnityEngine.ScreenCaptureModule', 'UnityEngine.ImageConversionModule', 'SteamVR', 'Assembly-CSharp') {
     '/reference:' + (Join-Path $managed "$name.dll")
 }
 $refs += '/reference:' + (Join-Path $dev 'BepInEx\core\BepInEx.dll')
+$refs += '/reference:' + (Join-Path $dev 'BepInEx\core\0Harmony.dll')
 [string[]]$sources = Get-ChildItem -LiteralPath (Join-Path $project 'src\RenderX.Unity') -Filter *.cs |
     Where-Object { $Development -or $_.Name -notmatch '(Test|StandardScene|MenuPreview)\.cs$' } |
     ForEach-Object FullName

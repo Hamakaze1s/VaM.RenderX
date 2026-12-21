@@ -1,0 +1,90 @@
+--- a/OpenOVR/Reimpl/BaseInput.cpp
++++ b/OpenOVR/Reimpl/BaseInput.cpp
+@@ -34,7 +34,20 @@
+ // Use RenderModels for the pose offsets, which are the same as component positions
+ #include "BaseRenderModels.h"
+ 
++#include <atomic>
++
+ using namespace vr;
++
++#ifdef _WIN32
++// One coherent snapshot per game input sync. No XR calls from the managed reader.
++// Bits 0/1: Touch hands, 2: menu bound, 3: menu down, 4: other controller,
++// 8..19 and 20..31: left/right grip values (4095 means unavailable).
++static std::atomic<uint32_t> touchSnapshot{};
++extern "C" __declspec(dllexport) uint32_t RenderXTouchStateV1()
++{
++	return touchSnapshot.load();
++}
++#endif
+ 
+ #include "../DrvOpenXR/XrBackend.h"
+ 
+@@ -340,6 +353,9 @@
+ }
+ BaseInput::~BaseInput()
+ {
++#ifdef _WIN32
++	touchSnapshot.store(0);
++#endif
+ 	for (XrHandTrackerEXT& handTracker : handTrackers) {
+ 		if (handTracker != XR_NULL_HANDLE)
+ 			xr_ext->xrDestroyHandTrackerEXT(handTracker);
+@@ -1340,6 +1356,9 @@
+ 	OOVR_FAILED_XR_ABORT(xrSyncActions(xr_session.get(), &syncInfo));
+ 	syncSerial++;
+ 	syncSerialAction++;
++#ifdef _WIN32
++	uint32_t snapshot = 0;
++#endif
+ 
+ 	for (size_t i = 0; i < allSubactionPaths.size(); i++) {
+ 		auto handDevice = BackendManager::Instance().GetBackendInstance()->GetDeviceByHand(static_cast<ITrackedDevice::TrackedDeviceType>(i));
+@@ -1348,7 +1367,33 @@
+ 			OOVR_LOGF("Hand %s switching to profile %s", allSubactionPathNames[i].c_str(), newProfile == nullptr ? "<null>" : newProfile->GetPath().c_str());
+ 			handInteractionProfiles[i] = newProfile;
+ 		}
+-	}
++#ifdef _WIN32
++		if (!newProfile || i > 1)
++			continue;
++		if (newProfile->GetPath() != "/interaction_profiles/oculus/touch_controller") {
++			snapshot |= 16;
++			continue;
++		}
++		snapshot |= 1u << i;
++		XrActionStateGetInfo query{ XR_TYPE_ACTION_STATE_GET_INFO };
++		query.action = legacyControllers[i].grip;
++		XrActionStateFloat force{ XR_TYPE_ACTION_STATE_FLOAT };
++		uint32_t grip = 4095;
++		if (query.action && xrGetActionStateFloat(xr_session.get(), &query, &force) == XR_SUCCESS
++		    && force.isActive && force.currentState >= 0 && force.currentState <= 1)
++			grip = static_cast<uint32_t>(force.currentState * 4094.f + .5f);
++		snapshot |= grip << (8 + 12 * i);
++		if (i == 0) {
++			query.action = legacyControllers[i].system;
++			XrActionStateBoolean menu{ XR_TYPE_ACTION_STATE_BOOLEAN };
++			if (query.action && xrGetActionStateBoolean(xr_session.get(), &query, &menu) == XR_SUCCESS && menu.isActive)
++				snapshot |= menu.currentState ? 12 : 4;
++		}
++#endif
++	}
++#ifdef _WIN32
++	touchSnapshot.store(snapshot);
++#endif
+ 
+ 	return VRInputError_None;
+ }
+@@ -1793,8 +1838,10 @@
+ 
+ 	if (act->type == ActionType::Skeleton) {
+ 		std::shared_ptr<ITrackedDevice> dev = BackendManager::Instance().GetDeviceByHand(act->skeletalHand);
++		// A valid skeleton action may temporarily have no controller. The output
++		// was cleared above. Return an inactive pose and retry on the next poll.
+ 		if (!dev)
+-			return vr::VRInputError_InvalidDevice;
++			return vr::VRInputError_None;
+ 
+ 		dev->GetPose(eOrigin, &pActionData->pose, ETrackingStateType::TrackingStateType_Now);
+ 		pActionData->bActive = pActionData->pose.bPoseIsValid && pActionData->pose.bDeviceIsConnected;

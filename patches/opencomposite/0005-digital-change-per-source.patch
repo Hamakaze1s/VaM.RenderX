@@ -1,0 +1,59 @@
+--- a/OpenOVR/Reimpl/BaseInput.cpp
++++ b/OpenOVR/Reimpl/BaseInput.cpp
+@@ -1667,18 +1667,26 @@ EVRInputError BaseInput::GetDigitalActionData(VRActionHandle_t action, InputDigi
+ 		pActionData->activeOrigin = activeOriginFromSubaction(act, allSubactionPathNames[i].c_str());
+ 	}
+ 
+-	if (pActionData->bActive) {
+-		// RenderX: syncSerialDigital advances after xrEndFrame on the render thread. When the game's next Update read
+-		// this before the previous frame was submitted (multithreaded rendering under load), the old delta was reused
+-		// and one press was reported on two consecutive frames (VaM's B menu closed and reopened). Latch per game sync.
+-		if (syncSerialAction > act->previousSerial) {
+-			const float fState = pActionData->bState ? 1.0f : 0.0f;
+-			act->deltaState.x = fState - act->previousState.x;
+-			act->previousState.x = fState;
+-			act->previousSerial = syncSerialAction;
+-		}
+-		pActionData->bChanged |= act->deltaState.x != 0.0;
+-	}
++	// RenderX: syncSerialDigital advances after xrEndFrame on the render thread. When the game's next Update read
++	// this before the previous frame was submitted (multithreaded rendering under load), the old delta was reused
++	// and one press was reported on two consecutive frames (VaM's B menu closed and reopened). Latch per game sync,
++	// separately for each query source. Converted analog clicks report changedSinceLastSync on the first read only,
++	// so a later source in the same sync depends on its own latch.
++	int latchSlot = 2;
++	if (ulRestrictToDevice != vr::k_ulInvalidInputValueHandle) {
++		const InputValueHandle* ivh = cast_IVH(ulRestrictToDevice);
++		latchSlot = ivh->type == InputSource::HAND_LEFT ? 0 : ivh->type == InputSource::HAND_RIGHT ? 1 : 3;
++	}
++	Action::DigitalLatch& latch = act->digitalLatch[latchSlot];
++	if (syncSerialAction > latch.serial) {
++		const bool now = pActionData->bActive && pActionData->bState;
++		// A source that goes inactive (controller asleep) resets silently, so waking up is not a release.
++		latch.changed = pActionData->bActive && now != latch.state;
++		latch.state = now;
++		latch.serial = syncSerialAction;
++	}
++	if (pActionData->bActive)
++		pActionData->bChanged |= latch.changed;
+ 
+ 	// Note it's possible we didn't set any output if this action isn't bound to anything, just leave the
+ 	//  struct at it's default values.
+--- a/OpenOVR/Reimpl/BaseInput.h
++++ b/OpenOVR/Reimpl/BaseInput.h
+@@ -659,6 +659,15 @@ private:
+ 			float y = 0;
+ 		} deltaState;
+ 
++		// RenderX: digital change latch per query source (0 left, 1 right, 2 any, 3 other). One shared latch let
++		// the first source queried in a sync decide bChanged for every other source: a right-hand press never
++		// reached the merged (any) source, and a left press reported a phantom right-hand release.
++		struct DigitalLatch {
++			bool state = false;
++			bool changed = false;
++			uint64_t serial = 0;
++		} digitalLatch[4];
++
+ 		// If this is a pose action, we calculate it from the legacy pose inputs rather than giving it
+ 		// it's own OpenXR action, since it may need some special transforms to make it line up properly.
+ 		std::unordered_map<const InteractionProfile*, PoseBindingInfo> poseBindingsLeft, poseBindingsRight;

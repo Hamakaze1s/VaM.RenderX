@@ -41,8 +41,8 @@ namespace RenderX.Setup
                     throw new IOException("Invalid recovery hash.");
                 var before = values[0];
                 var after = values[1];
-                if ((rel==Api && (before!=Original && before!=Bridge && before!=Alpha1Bridge ||
-                                  after!=Original && after!=Bridge && after!=Alpha1Bridge)) ||
+                if ((rel==Api && (before!=Original && before!=Bridge && before!=Alpha1Bridge && before!=Alpha2Bridge ||
+                                  after!=Original && after!=Bridge && after!=Alpha1Bridge && after!=Alpha2Bridge)) ||
                     (rel==Backup && before!="-" && before!=Original))
                     throw new IOException("Unknown OpenVR recovery file.");
                 var now = Digest(target);

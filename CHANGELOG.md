@@ -2,6 +2,14 @@
 
 [简体中文](CHANGELOG.zh-CN.md) · [User guide](GUIDE.md)
 
+## [v0.1.0-alpha.3](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.3) · 2026-12-22
+
+- Touch controllers now follow VaM's own controller settings in VR: thumbstick click (swap move and turn, grab world, or both), disable free move, swap grab and trigger, and the grab plus trigger hand toggle. This applies to the default Touch bindings; custom SteamVR bindings are left alone. To keep the previous behavior, set `TouchCompatibility = false` under `[Input]` in `BepInEx/config/local.renderx.cfg`.
+- The thumbsticks can now scroll menus and sliders, and the left menu button works as quick teleport, as in VaM's native Oculus mode.
+- Fixed the right thumbstick click being ignored while both controllers were awake.
+- Fixed a button press on one controller registering as a release on the other. This could drop an object held in the other hand. The issue existed since alpha.1.
+- A controller waking from sleep no longer counts as a button release, and a sleeping controller no longer floods the log with errors.
+- Upgrade directly from alpha.1 or alpha.2 while keeping settings and NR runtimes.
 ## [v0.1.0-alpha.2](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.2) · 2026-12-21
 
 - Fixed an OpenComposite error that could close VaM when opening `VaM.exe` without a connected headset. VaM can now fall back to desktop mode. Frame generation and DLSS NR remain VR-only.

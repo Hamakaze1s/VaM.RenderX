@@ -13,10 +13,19 @@ namespace RenderX
         private MenuShell menu;
         private SettingsController control;
 
+        private System.Collections.IEnumerator InstallTouch(string mode)
+        {
+            while (!SuperController.singleton) yield return null;
+            if (SuperController.singleton.isOpenVR && !SuperController.singleton.isOVR)
+                TouchInput.Install(Logger,mode);
+        }
+
         private void Awake()
         {
             string[] args = Environment.GetCommandLineArgs();
             if (Array.IndexOf(args, "-renderxDisable") >= 0) { Logger.LogInfo("disabled by command line"); return; }
+            if (Config.Bind("Input","TouchCompatibility",true,"Use VaM Oculus preferences on stock OpenVR Touch bindings. Restart VaM after changes.").Value)
+                StartCoroutine(InstallTouch(Config.Bind("Input","Thumbstick","VaM","VaM, GrabWorld, SwapAxis or Both. VaM follows the saved game preference.").Value));
             menu = gameObject.AddComponent<MenuShell>();
             menu.Log = Logger;
             control = gameObject.AddComponent<SettingsController>();
@@ -40,8 +49,14 @@ namespace RenderX
             Logger.LogInfo("start " + BuildVersion.Display);
         }
 
+        // Unpatching regenerates managed methods. Avoid that work while Unity
+        // is tearing down the process. Live plugin unload still needs cleanup.
+        private bool quitting;
+        private void OnApplicationQuit() { quitting = true; }
+
         private void OnDestroy()
         {
+            if (!quitting) TouchInput.Remove();
             if (menu) Destroy(menu);
             if (control) Destroy(control);
         }

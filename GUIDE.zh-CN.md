@@ -31,6 +31,12 @@
 
 桌面模式下，RenderX 会自动停用插帧和 DLSS NR。我们计划在后续版本中适配桌面模式。
 
+## Touch 手柄
+
+使用原版 Touch 绑定时，RenderX 默认沿用 VaM 保存的 Oculus 摇杆偏好。如果按下摇杆只会抓取世界，想改为交换移动轴，首次运行后退出游戏，在 `BepInEx/config/local.renderx.cfg` 的 `[Input]` 下设置 `Thumbstick = SwapAxis`，再启动游戏。也可以选 `GrabWorld`（抓取世界）、`Both`（两者兼用）或 `VaM`（默认，跟随游戏）。任一摇杆长按只切换一次。
+
+兼容项还包括移动偏好、滑块、抓取与扳机互换、组合键切手。快捷传送需要系统把左手菜单键送到游戏。自定义动作清单或 Touch 绑定文件会跳过兼容处理。想保留 VaM 的 OpenVR 操作，可设置 `TouchCompatibility = false` 并重启。
+
 ## 显卡与运行库
 
 | 显卡 | 建议 | 验证范围 |

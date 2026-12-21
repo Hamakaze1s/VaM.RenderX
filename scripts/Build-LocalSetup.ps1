@@ -1,7 +1,7 @@
 #requires -Version 7.2
 # Local integration candidate only. Includes non-redistribution-cleared dependencies.
 param([Parameter(Mandatory)][string]$LayerBuild, [Parameter(Mandatory)][string]$OpenComposite,
-    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$VerifiedBridgeSha256 = '90F907F7F3DA646D59C74738976EB244ADC3C887154145DE8F37415764C2F08E')
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$VerifiedBridgeSha256 = 'FA764C81298213943D683F8A78E488BE9248AA0531B621721820619AA6BAC2EE')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $out = Join-Path $root 'local/setup-test'
@@ -9,7 +9,7 @@ $out = Join-Path $root 'local/setup-test'
 $version = & (Join-Path $PSScriptRoot Write-Version.ps1) -OutputDirectory $out
 $source = (Resolve-Path -LiteralPath $LayerBuild).Path
 $bridge = (Resolve-Path -LiteralPath $OpenComposite).Path
-$tested = '90F907F7F3DA646D59C74738976EB244ADC3C887154145DE8F37415764C2F08E'
+$tested = 'FA764C81298213943D683F8A78E488BE9248AA0531B621721820619AA6BAC2EE'
 if ((Get-FileHash $bridge).Hash -ne $VerifiedBridgeSha256) { throw 'Unexpected OpenComposite build' }
 $record = Get-Content (Join-Path $source 'build-info.txt')
 $resources = foreach ($name in 'XR_APILAYER_XRFrameBridge_diagnostic.dll','ofxr_bridge.ini','nvngx_dlssg.dll','nvngx.dll_dlssg.dll','nvngx.dll_dlssnr.dll') {
