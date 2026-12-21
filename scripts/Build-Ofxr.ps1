@@ -106,7 +106,7 @@ foreach ($n in 'OpenVR\include', 'Streamline') {
 
 $depRoot = $deps -replace '\\', '/'
 Invoke-Checked $cmake @('-S', $repo, '-B', $build, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DXRFG_DEPENDENCY_ROOT=$depRoot",
-    '-DXRFG_TEST_NVIDIA_ROUTE=new', "-DXRFG_AFW_RUNTIME=$depRoot/runtime/afw-beta6/PDAFWPlugin.dll", '-DXRFG_BUILD_TESTS=OFF')
+    '-DCMAKE_SHARED_LINKER_FLAGS=/PDBALTPATH:%_PDB%', '-DXRFG_TEST_NVIDIA_ROUTE=new', "-DXRFG_AFW_RUNTIME=$depRoot/runtime/afw-beta6/PDAFWPlugin.dll", '-DXRFG_BUILD_TESTS=OFF')
 if ($RenderXMenu) {
     $file = Join-Path $repo src/layer/openxr_fps_overlay.cpp
     $original = [IO.File]::ReadAllBytes($file)

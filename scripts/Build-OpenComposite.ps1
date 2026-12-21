@@ -1,5 +1,5 @@
 #requires -Version 7.2
-# Use a fresh OpenOVR checkout reserved for this build. The two patches remain applied.
+# Use a fresh OpenOVR checkout reserved for this build. The patches remain applied.
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $repo=Join-Path $root 'local/tools/src/OpenOVR'
@@ -13,14 +13,14 @@ if ((Get-FileHash $vk).Hash -ne '613F9998C3563107CDFB685D13A3F0BA97997DD4C004A66
 $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
 $cmake=& $vswhere -latest -products '*' -find 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe' | Select-Object -First 1
 if (!$cmake) { throw 'Visual Studio CMake tools missing' }
-$patches=foreach ($file in '0001-vam-submit-bounds.patch','0002-digital-action-change-per-sync.patch') {
+$patches=foreach ($file in '0001-vam-submit-bounds.patch','0002-digital-action-change-per-sync.patch','0003-desktop-fallback.patch') {
     Join-Path $root "patches/opencomposite/$file"
 }
 git -C $repo apply --check @patches
 if ($LASTEXITCODE) { throw 'Patch preflight failed' }
 git -C $repo apply @patches
 if ($LASTEXITCODE) { throw 'Patch failed' }
-& $cmake -S $repo -B $out -G 'Visual Studio 17 2022' -A x64
+& $cmake -S $repo -B $out -G 'Visual Studio 17 2022' -A x64 '-DOC_VERSION=cff07db-renderx-rx3'
 if ($LASTEXITCODE) { throw 'Configure failed' }
 & $cmake --build $out --config Release --target OCOVR --parallel
 if ($LASTEXITCODE) { throw 'Build failed' }

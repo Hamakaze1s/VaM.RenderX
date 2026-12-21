@@ -41,7 +41,8 @@ namespace RenderX.Setup
                     throw new IOException("Invalid recovery hash.");
                 var before = values[0];
                 var after = values[1];
-                if ((rel==Api && before!=Original && before!=Bridge) ||
+                if ((rel==Api && (before!=Original && before!=Bridge && before!=Alpha1Bridge ||
+                                  after!=Original && after!=Bridge && after!=Alpha1Bridge)) ||
                     (rel==Backup && before!="-" && before!=Original))
                     throw new IOException("Unknown OpenVR recovery file.");
                 var now = Digest(target);
@@ -51,7 +52,10 @@ namespace RenderX.Setup
                 actions.Add(() => {
                     if (Digest(target)!=now) throw new IOException("File changed during recovery.");
                     if (now!="-") File.Move(target,At(dir+"/discard-"+Path.GetFileName(target)));
-                    if (before!="-") File.Move(old,target);
+                    if (before!="-") {
+                        if (Digest(old)!=before) throw new IOException("Backup changed during recovery.");
+                        File.Move(old,target);
+                    }
                 });
             }
             var pluginDir = Path.GetDirectoryName(At(Receipt));

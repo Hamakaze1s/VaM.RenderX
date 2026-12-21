@@ -8,6 +8,7 @@ namespace RenderX.Setup
 {
     internal static class Program
     {
+        internal static Action VrUnavailable;
         internal static Action Optional=delegate {};
         internal static Action<int,string> Report=delegate {};
         internal static CancellationToken CancelToken=CancellationToken.None;
@@ -77,15 +78,31 @@ namespace RenderX.Setup
                     try
                     {
                         if (args[0] == "launch")
-                            using (Process game = Process.Start(info))
-                            {
-                                game.WaitForExit();
-                                if (game.ExitCode != 0) throw new IOException("VaM exit code " + game.ExitCode);
-                            }
+                            Launch(info);
                     }
                     finally { Installation.CleanSession(info); }
                     break;
                 default: throw new ArgumentException("Unknown operation.");
+            }
+        }
+
+        // The bridge can report a failed VR start while Unity continues in desktop mode.
+        static void Launch(ProcessStartInfo info)
+        {
+            string name=@"Local\RenderX.VR."+Guid.NewGuid().ToString("N");
+            using (var failure=new EventWaitHandle(false,EventResetMode.ManualReset,name))
+            {
+                info.EnvironmentVariables["RENDERX_VR_FAILURE_EVENT"]=name;
+                using (Process game=Process.Start(info))
+                {
+                    while (!game.WaitForExit(400) && !failure.WaitOne(0)) { }
+                    bool failed=failure.WaitOne(0);
+                    if (failed && VrUnavailable!=null) VrUnavailable();
+                    game.WaitForExit();
+                    if (game.ExitCode!=0) throw new IOException("VaM exit code "+game.ExitCode);
+                    if (failed && VrUnavailable==null)
+                        throw new IOException("VR startup failed. Connect your headset, check OpenXR and restart VaM.");
+                }
             }
         }
 

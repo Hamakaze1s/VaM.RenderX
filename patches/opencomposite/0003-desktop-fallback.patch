@@ -1,0 +1,372 @@
+--- a/DrvOpenXR/pub/DrvOpenXR.h
++++ b/DrvOpenXR/pub/DrvOpenXR.h
+@@ -7,6 +7,6 @@
+ #endif
+ 
+ namespace DrvOpenXR {
+-IBackend* CreateOpenXRBackend(const char* startupInfo);
++IBackend* CreateOpenXRBackend(const char* startupInfo, bool& noHeadset);
+ void GetXRAppName(char (&appName)[128]);
+ }; // namespace DrvOpenXR
+--- a/DrvOpenXR/DrvOpenXR.cpp
++++ b/DrvOpenXR/DrvOpenXR.cpp
+@@ -77,13 +77,13 @@
+ }
+ #endif
+ 
+-static void CreateSystemID()
++static XrResult GetHeadsetSystem()
+ {
+ 	// Create a system - this is when we choose what form factor we want, in this case an HMD
+ 	XrSystemGetInfo systemInfo{};
+ 	systemInfo.type = XR_TYPE_SYSTEM_GET_INFO;
+ 	systemInfo.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
+-	OOVR_FAILED_XR_ABORT(xrGetSystem(xr_instance, &systemInfo, &xr_system));
++	return xrGetSystem(xr_instance, &systemInfo, &xr_system);
+ }
+ 
+ static void handleStartupInfo(const char* startupInfo)
+@@ -114,13 +114,13 @@
+ 	BaseInput::setStartupManifest(manifest);
+ }
+ 
+-IBackend* DrvOpenXR::CreateOpenXRBackend(const char* startupInfo)
+-{
++IBackend* DrvOpenXR::CreateOpenXRBackend(const char* startupInfo, bool& noHeadset)
++{
++	noHeadset = false;
+ 	// TODO handle something like Unity which stops and restarts the instance
+ 	if (initialised) {
+ 		OOVR_ABORT("Cannot double-initialise OpenXR");
+ 	}
+-	initialised = true;
+ 
+ 	// TODO make these work on Linux
+ #ifdef XR_VALIDATION_LAYER_PATH
+@@ -253,13 +253,27 @@
+ 	createInfo.next = &androidInfo;
+ #endif
+ 
+-	if (XrResult res = xrCreateInstance(&createInfo, &xr_instance); res != XR_SUCCESS) {
++	XrInstance instance = XR_NULL_HANDLE;
++	if (XrResult res = xrCreateInstance(&createInfo, &instance); res != XR_SUCCESS) {
+ 		OOVR_LOGF("WARNING: Instance creation failed: XrResult %d", res);
+ 		if (res == XR_ERROR_RUNTIME_FAILURE) {
+ 			OOVR_LOGF("Is your OpenXR runtime running?");
+ 		}
+ 		return nullptr;
+ 	}
++
++	// Let the host choose its next XR device before we allocate any session resources.
++	xr_instance = instance;
++	const XrResult result = GetHeadsetSystem();
++	if (result == XR_ERROR_FORM_FACTOR_UNAVAILABLE || result == XR_ERROR_FORM_FACTOR_UNSUPPORTED) {
++		OOVR_LOGF("Headset unavailable at startup (xrGetSystem %d)", result);
++		noHeadset = true;
++		xr_system = XR_NULL_SYSTEM_ID;
++		FullShutdown();
++		return nullptr;
++	}
++	OOVR_FAILED_XR_ABORT(result);
++	initialised = true;
+ 
+ #ifdef _DEBUG
+ 	XrDebugUtilsMessengerCreateInfoEXT dbgCreateInfo{};
+@@ -278,8 +292,6 @@
+ 
+ 	// Load the function pointers for the extension functions
+ 	xr_ext = new XrExt(apiFlags, extensions);
+-
+-	CreateSystemID();
+ 
+ 	// List off the views and store them locally for easy access
+ 	uint32_t viewCount = 0;
+@@ -378,7 +390,7 @@
+ 	OOVR_FAILED_XR_ABORT(xrDestroySession(xr_session.get()));
+ 	xr_session.reset();
+ 
+-	CreateSystemID();
++	OOVR_FAILED_XR_ABORT(GetHeadsetSystem());
+ }
+ 
+ void DrvOpenXR::FullShutdown()
+--- a/OCOVR/openvr_api.cpp
++++ b/OCOVR/openvr_api.cpp
+@@ -53,7 +53,8 @@
+ {
+ 	if (!running) {
+ 		OOVR_LOGF("[INFO] VR_GetGenericInterface called while OOVR not running, setting error=NotInitialized, for interfaceVersion=%s", interfaceVersion);
+-		*error = VRInitError_Init_NotInitialized;
++		if (error)
++			*error = VRInitError_Init_NotInitialized;
+ 		return NULL;
+ 	}
+ 
+@@ -178,7 +179,7 @@
+ 	case 121: return "Not starting vrserver for background app (121)";
+ 	case 122: return "The requested interface is incompatible with the compositor and the compositor is running (122)";
+ 	case 123: return "This interface is not available to utility applications (123)";
+-	case 124: return "vrserver internal error (124)";
++	case 124: return "VR runtime initialization failed (124)";
+ 	case 125: return "Hmd DriverId is invalid (125)";
+ 	case 126: return "Hmd Not Found Presence Failed (126)";
+ 	case 127: return "VR Monitor Not Found (127)";
+@@ -211,7 +212,15 @@
+ 
+ VR_INTERFACE const char* VR_CALLTYPE VR_GetVRInitErrorAsSymbol(EVRInitError error)
+ {
+-	OOVR_ABORT("Stub");
++	// Unity queries this even after VR_InitInternal returns failure.
++	switch (error) {
++	case VRInitError_None: return "VRInitError_None";
++	case VRInitError_Init_HmdNotFound: return "VRInitError_Init_HmdNotFound";
++	case VRInitError_Init_NotInitialized: return "VRInitError_Init_NotInitialized";
++	case VRInitError_Init_Internal: return "VRInitError_Init_Internal";
++	case VRInitError_Init_InterfaceNotFound: return "VRInitError_Init_InterfaceNotFound";
++	default: return "VRInitError_Unknown";
++	}
+ }
+ 
+ VR_INTERFACE uint32_t VR_CALLTYPE VR_InitInternal(EVRInitError* peError, EVRApplicationType eApplicationType)
+@@ -222,6 +231,7 @@
+ VR_INTERFACE uint32_t VR_CALLTYPE VR_InitInternal2(EVRInitError* peError, EVRApplicationType eApplicationType, const char* pStartupInfo)
+ {
+ 	OOVR_LOG_ONCEF("Initializing OpenComposite - revision %s", OC_VERSION);
++	const auto previousType = BaseClientCore::appType;
+ 	BaseClientCore::appType = eApplicationType;
+ 	if (peError) {
+ 		*peError = VRInitError_None;
+@@ -263,18 +273,32 @@
+ 	if (running)
+ 		ERR("Cannot init VR: Already running!");
+ 
++	bool noHeadset = false;
++	IBackend* backend = DrvOpenXR::CreateOpenXRBackend(pStartupInfo, noHeadset);
++	if (!backend) {
++		BaseClientCore::appType = previousType;
++		const auto error = noHeadset ? VRInitError_Init_HmdNotFound : VRInitError_Init_Internal;
++		if (peError)
++			*peError = error;
++		OOVR_LOGF("OpenVR initialization failed: %d", error);
++#ifdef _WIN32
++		// Only a RenderX VR launch has a private notification event.
++		wchar_t eventName[96];
++		const auto length = GetEnvironmentVariableW(L"RENDERX_VR_FAILURE_EVENT", eventName, 96);
++		if (length && length < 96) {
++			if (HANDLE event = OpenEventW(EVENT_MODIFY_STATE, FALSE, eventName)) {
++				SetEvent(event);
++				CloseHandle(event);
++			}
++		}
++#endif
++		return 0;
++	}
++
+ 	running_ovr = true;
+-
+ 	current_apptype = eApplicationType;
+ 	running = true;
+-
+-	// TODO seperate this from the rest of dllmain
+-	IBackend* backend = DrvOpenXR::CreateOpenXRBackend(pStartupInfo);
+-	if (!backend && peError) {
+-		*peError = VRInitError_Init_Internal;
+-	} else {
+-		BackendManager::Create(backend);
+-	}
++	BackendManager::Create(backend);
+ 
+ 	return current_init_token;
+ }
+--- a/OpenOVR/logging.h
++++ b/OpenOVR/logging.h
+@@ -1,6 +1,22 @@
+ #pragma once
+ 
+ #include <string>
++#include <array>
++
++// Materialize only the basename in the binary, including in fatal diagnostics.
++template <size_t N>
++consteval auto OovrSourceName(const char (&path)[N])
++{
++	std::array<char, N> name{};
++	size_t start = 0;
++	for (size_t i = 0; i < N; ++i)
++		if (path[i] == '/' || path[i] == '\\')
++			start = i + 1;
++	for (size_t i = start; i < N; ++i)
++		name[i - start] = path[i];
++	return name;
++}
++#define OOVR_SOURCE_NAME ([] { static constexpr auto name = OovrSourceName(__FILE__); return name.data(); }())
+ 
+ // Not strictly a logging thing, but makes clion happy about calling OOVR_ABORT and not returning
+ #ifdef _WIN32
+@@ -18,8 +34,8 @@
+ 
+ void oovr_log_raw(const char* file, long line, const char* func, const char* msg);
+ void oovr_log_raw_format(const char* file, long line, const char* func, const char* msg, ...) OC_PRINTF(4, 5);
+-#define OOVR_LOG(msg) oovr_log_raw(__FILE__, __LINE__, __FUNCTION__, msg)
+-#define OOVR_LOGF(...) oovr_log_raw_format(__FILE__, __LINE__, __FUNCTION__, __VA_ARGS__)
++#define OOVR_LOG(msg) oovr_log_raw(OOVR_SOURCE_NAME, __LINE__, __FUNCTION__, msg)
++#define OOVR_LOGF(...) oovr_log_raw_format(OOVR_SOURCE_NAME, __LINE__, __FUNCTION__, __VA_ARGS__)
+ 
+ OC_NORETURN void oovr_abort_raw(const char* file, long line, const char* func, const char* msg, const char* title = nullptr, ...) OC_PRINTF(4, 6);
+ void oovr_soft_abort_raw(const char* file, long line, const char* func, int* hit_count, const char* msg, ...) OC_PRINTF(5, 6);
+@@ -28,15 +44,15 @@
+ 
+ #define OOVR_ABORT(msg)                                        \
+ 	do {                                                       \
+-		oovr_abort_raw(__FILE__, __LINE__, __FUNCTION__, msg); \
++		oovr_abort_raw(OOVR_SOURCE_NAME, __LINE__, __FUNCTION__, msg); \
+ 	} while (0)
+ #define OOVR_ABORT_T(msg, title)                                      \
+ 	do {                                                              \
+-		oovr_abort_raw(__FILE__, __LINE__, __FUNCTION__, msg, title); \
++		oovr_abort_raw(OOVR_SOURCE_NAME, __LINE__, __FUNCTION__, msg, title); \
+ 	} while (0)
+ #define OOVR_ABORTF(msg, ...)                                                        \
+ 	do {                                                                             \
+-		oovr_abort_raw(__FILE__, __LINE__, __FUNCTION__, msg, nullptr, __VA_ARGS__); \
++		oovr_abort_raw(OOVR_SOURCE_NAME, __LINE__, __FUNCTION__, msg, nullptr, __VA_ARGS__); \
+ 	} while (0)
+ 
+ /**
+@@ -54,7 +70,7 @@
+ #define OOVR_SOFT_ABORTF(msg, ...)                                                                      \
+ 	do {                                                                                                \
+ 		static int soft_abort_hit_count = 0;                                                            \
+-		oovr_soft_abort_raw(__FILE__, __LINE__, __FUNCTION__, &soft_abort_hit_count, msg, __VA_ARGS__); \
++		oovr_soft_abort_raw(OOVR_SOURCE_NAME, __LINE__, __FUNCTION__, &soft_abort_hit_count, msg, __VA_ARGS__); \
+ 	} while (0)
+ 
+ // Work on GCC since it needs some varargs, and the actual value doesn't matter
+@@ -91,7 +107,7 @@
+ 		VkResult failed_vk_abort_result = (expression);                               \
+ 		if (failed_vk_abort_result < VK_SUCCESS) {                                    \
+ 			OOVR_ABORTF("Vulkan Call failed, aborting. %s:%d %s. Error code: %d\n%s", \
+-			    __FILE__, __LINE__, __func__, failed_vk_abort_result, #expression);   \
++			    OOVR_SOURCE_NAME, __LINE__, __func__, failed_vk_abort_result, #expression);   \
+ 		}                                                                             \
+ 	} while (0)
+ 
+@@ -120,10 +136,10 @@
+ 				char buf[XR_MAX_RESULT_STRING_SIZE];                                      \
+ 				xrResultToString(xr_instance, failed_xr_abort_result, buf);               \
+ 				OOVR_ABORTF("OpenXR Call failed, aborting. %s:%d %s. Error code: %s\n%s", \
+-				    __FILE__, __LINE__, __func__, buf, #expression);                      \
++				    OOVR_SOURCE_NAME, __LINE__, __func__, buf, #expression);                      \
+ 			} else {                                                                      \
+ 				OOVR_ABORTF("OpenXR Call failed, aborting. %s:%d %s. Error code: %d\n%s", \
+-				    __FILE__, __LINE__, __func__, failed_xr_abort_result, #expression);   \
++				    OOVR_SOURCE_NAME, __LINE__, __func__, failed_xr_abort_result, #expression);   \
+ 			}                                                                             \
+ 		}                                                                                 \
+ 	} while (0)
+@@ -133,7 +149,7 @@
+ 		XrResult failed_xr_abort_result = (expression);                             \
+ 		if (XR_FAILED(failed_xr_abort_result)) {                                    \
+ 			OOVR_SOFT_ABORTF("OpenXR Call failed. %s:%d %s. Error code: %d\n%s",    \
+-			    __FILE__, __LINE__, __func__, failed_xr_abort_result, #expression); \
++			    OOVR_SOURCE_NAME, __LINE__, __func__, failed_xr_abort_result, #expression); \
+ 		}                                                                           \
+ 	} while (0)
+ 
+@@ -143,6 +159,6 @@
+ 
+ #define STUBBED()                                                                                                            \
+ 	do {                                                                                                                     \
+-		std::string str = "Hit stubbed file at " __FILE__ ":" + std::to_string(__LINE__) + " func " + std::string(__func__); \
++		std::string str = "Hit stubbed file at " + std::string(OOVR_SOURCE_NAME) + ":" + std::to_string(__LINE__) + " func " + std::string(__func__); \
+ 		OOVR_ABORT(str.c_str());                                                                                             \
+ 	} while (0)
+--- a/OpenOVR/BaseCommon.h
++++ b/OpenOVR/BaseCommon.h
+@@ -26,7 +26,7 @@
+ 
+ #define STUBBED()                                                                                                            \
+ 	do {                                                                                                                     \
+-		std::string str = "Hit stubbed file at " __FILE__ ":" + std::to_string(__LINE__) + " func " + std::string(__func__); \
++		std::string str = "Hit stubbed file at " + std::string(OOVR_SOURCE_NAME) + ":" + std::to_string(__LINE__) + " func " + std::string(__func__); \
+ 		OOVR_ABORT(str.c_str());                                                                                             \
+ 	} while (0)
+ 
+--- a/OpenOVR/Compositor/dx11compositor.cpp
++++ b/OpenOVR/Compositor/dx11compositor.cpp
+@@ -59,7 +59,7 @@
+ 
+ #define ERR(msg)                                                                                                                                       \
+ 	{                                                                                                                                                  \
+-		std::string str = "Hit DX11-related error " + string(msg) + " at " __FILE__ ":" + std::to_string(__LINE__) + " func " + std::string(__func__); \
++		std::string str = "Hit DX11-related error " + string(msg) + " at " + std::string(OOVR_SOURCE_NAME) + ":" + std::to_string(__LINE__) + " func " + std::string(__func__); \
+ 		OOVR_LOG(str.c_str());                                                                                                                         \
+ 		OOVR_MESSAGE(str.c_str(), "Errored func!");                                                                                                    \
+ 		/**((int*)NULL) = 0;*/                                                                                                                         \
+--- a/OpenOVR/Compositor/vkcompositor.cpp
++++ b/OpenOVR/Compositor/vkcompositor.cpp
+@@ -13,7 +13,7 @@
+ 
+ #define ERR(msg)                                                                                                                                         \
+ 	do {                                                                                                                                                 \
+-		std::string str = "Hit Vulkan-related error " + string(msg) + " at " __FILE__ ":" + std::to_string(__LINE__) + " func " + std::string(__func__); \
++		std::string str = "Hit Vulkan-related error " + string(msg) + " at " + std::string(OOVR_SOURCE_NAME) + ":" + std::to_string(__LINE__) + " func " + std::string(__func__); \
+ 		OOVR_ABORT(str.c_str());                                                                                                                         \
+ 	} while (0)
+ 
+--- a/OpenOVR/Misc/xrutil.h
++++ b/OpenOVR/Misc/xrutil.h
+@@ -33,10 +33,10 @@
+ #define OC_XR_PORT
+ 
+ #define XR_STUBBED() \
+-	OOVR_ABORTF("Hit not-yet-ported-to-OpenXR stubbed function at %s:%d func %s", __FILE__, __LINE__, __func__);
++	OOVR_ABORTF("Hit not-yet-ported-to-OpenXR stubbed function at %s:%d func %s", OOVR_SOURCE_NAME, __LINE__, __func__);
+ 
+ #define LINUX_STUBBED() \
+-	OOVR_ABORTF("Hit not-yet-ported-to-Linux stubbed function at %s:%d func %s", __FILE__, __LINE__, __func__);
++	OOVR_ABORTF("Hit not-yet-ported-to-Linux stubbed function at %s:%d func %s", OOVR_SOURCE_NAME, __LINE__, __func__);
+ 
+ // Useful maths typ
+ // NOTE: THESE ARE DEPRECATED, REMOVE, AND USE THE GLM NAMES
+--- a/OpenOVR/Reimpl/BaseSettings.cpp
++++ b/OpenOVR/Reimpl/BaseSettings.cpp
+@@ -14,7 +14,7 @@
+ 
+ #define STUBBED_BASIC()                                       \
+ 	{                                                         \
+-		string str = "Hit stubbed file at " __FILE__ " func " \
++		string str = "Hit stubbed file at " + std::string(OOVR_SOURCE_NAME) + " func " \
+ 		             " line "                                 \
+ 		    + to_string(__LINE__);                            \
+ 		OOVR_ABORT_T(str.c_str(), "Stubbed func!");           \
+@@ -23,7 +23,7 @@
+ #undef STUBBED
+ #define STUBBED()                                                          \
+ 	{                                                                      \
+-		string str = "Hit stubbed file at " __FILE__ " func "              \
++		string str = "Hit stubbed file at " + std::string(OOVR_SOURCE_NAME) + " func "              \
+ 		             " line "                                              \
+ 		    + to_string(__LINE__);                                         \
+ 		str += "via " + string(pchSection) + "." + string(pchSettingsKey); \
+@@ -32,7 +32,7 @@
+ 
+ #define UNSET_SETTING()                                                    \
+ 	{                                                                      \
+-		string str = "Hit undefined setting at " __FILE__ " func "         \
++		string str = "Hit undefined setting at " + std::string(OOVR_SOURCE_NAME) + " func "         \
+ 		             " line "                                              \
+ 		    + to_string(__LINE__);                                         \
+ 		str += "via " + string(pchSection) + "." + string(pchSettingsKey); \
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -549,6 +549,9 @@
+ endif ()
+ 
+ # needed for generated files
++if(MSVC)
++	target_link_options(OCOVR PRIVATE "/PDBALTPATH:%_PDB%")
++endif()
+ target_include_directories(OCOVR PRIVATE OpenOVR/Reimpl)
+ 
+ # Required because the compositor header needs the platform-specific structures enabled via defines

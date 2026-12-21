@@ -13,7 +13,8 @@ namespace RenderX.Setup
     internal sealed partial class Installation
     {
         const string Original = "74EEB0C989D10E8AAF20DA5AE2BC1FA7DD34E74FD3C54F9CCE40544878E4E157";
-        const string Bridge = "E5DB6B9E0CDD0F08E42042285516D09ABF2BE3FF5AE15E25B065E3B18A1379DD";
+        const string Alpha1Bridge = "E5DB6B9E0CDD0F08E42042285516D09ABF2BE3FF5AE15E25B065E3B18A1379DD";
+        const string Bridge = "90F907F7F3DA646D59C74738976EB244ADC3C887154145DE8F37415764C2F08E";
         const string Plugin = "BepInEx/plugins/RenderX/";
         const string Api = "VaM_Data/Plugins/openvr_api.dll";
         const string Backup = Plugin + "openvr_api.original";
@@ -68,7 +69,7 @@ namespace RenderX.Setup
             {
                 receiptHash = Hash(At(Receipt));
                 previous = File.ReadAllLines(At(Receipt));
-                if (previous.Length != 5 || previous[0] != "RenderX/1" || previous[4] != Bridge ||
+                if (previous.Length != 5 || previous[0] != "RenderX/1" || (previous[4] != Bridge && (previous[1] != "v0.1.0-alpha.1" || previous[4] != Alpha1Bridge)) ||
                     Hash(At(Backup)) != Original) throw new IOException("Invalid install record or original backup.");
                 for (int i=0; i<Targets.Length; i++)
                     if (Hash(At(Targets[i])) != previous[i+2])
@@ -82,6 +83,7 @@ namespace RenderX.Setup
             }
         }
 
+        internal bool Current { get { return installed && previous[1] == BuildVersion.Display && previous[4] == Bridge; } }
         internal string Status { get { return installed ? "Installed " + previous[1] : "Original OpenVR"; } }
         void Prerequisites()
         {
@@ -219,7 +221,7 @@ namespace RenderX.Setup
 
         internal ProcessStartInfo Prepare()
         {
-            if (!installed || previous[1] != BuildVersion.Display)
+            if (!Current)
                 throw new IOException("Install this RenderX version before launching.");
             Prerequisites();
             var profile = At("BepInEx/config/RenderX/OFXR");

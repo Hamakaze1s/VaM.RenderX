@@ -20,7 +20,7 @@ namespace RenderX.Setup
         readonly ProgressBar progress;
         readonly Panel content;
         string bep="online",model="online",adapter;
-        bool busy,hasBep,hasNvidia,hasSf,installed,valid;
+        bool busy,hasBep,hasNvidia,hasSf,installed,current,valid;
         CancellationTokenSource stop;
         string L(string cn,string en) { return zh?cn:en; }
 
@@ -158,13 +158,13 @@ namespace RenderX.Setup
                 L("无需 NR 即可使用菜单及可用的插帧功能。","The menu and supported frame generation modes work without NR."));
             tip.Text=L("组件来自 GitHub，国内用户可能需要 VPN。","Downloads use GitHub. A VPN may be needed in China.");
             help.Text=L("离线安装指南","Offline guide");
-            apply.Text=installed?L("更新或应用设置","Update or apply"):L("安装 RenderX","Install RenderX");
+            apply.Text=installed && !current ? L("升级到 ","Upgrade to ")+BuildVersion.Display : installed?L("更新或应用设置","Update or apply"):L("安装 RenderX","Install RenderX");
             launch.Text=L("启动 VR","Launch VR");
             check.Text=L("检查","Check");recover.Text=L("中断恢复","Recover");
             diagnostics.Text=L("导出诊断","Diagnostics");uninstall.Text=L("卸载","Uninstall");
             cancel.Text=L("取消下载","Cancel");
             foreach (var b in new[]{apply,launch,check,recover,diagnostics,uninstall})
-                b.Enabled=!busy && chosen && (b==recover || b==diagnostics || (valid && (installed || b==apply)));
+                b.Enabled=!busy && chosen && (b==recover || b==diagnostics || (valid && (b==apply || (b==uninstall ? installed : current))));
             foreach (var r in new[]{sf,nvidia,skip}) r.Enabled=chosen;
         }
 
@@ -187,11 +187,11 @@ namespace RenderX.Setup
 
         void Inspect(bool select)
         {
-            valid=hasBep=installed=hasSf=hasNvidia=false;
+            valid=current=hasBep=installed=hasSf=hasNvidia=false;
             try
             {
                 var state=new Installation(folder.Text);
-                hasBep=state.HasLoader;installed=state.IsInstalled;
+                hasBep=state.HasLoader;installed=state.IsInstalled;current=state.Current;
                 hasSf=state.HasModel(true);hasNvidia=state.HasModel(false);
                 valid=true;
                 if (select)
@@ -260,6 +260,12 @@ namespace RenderX.Setup
                 cancel.Visible=percent<100 && label!="RenderX";
                 progress.Value=percent;
                 status.Text=label;
+            }));
+            Program.VrUnavailable=()=>BeginInvoke(new Action(()=>{
+                string hint=L("VR 初始化失败。请连接头显并检查 OpenXR，退出游戏后重试。桌面模式可继续使用。",
+                    "VR could not start. Connect your headset, check OpenXR and restart VaM. You can continue in desktop mode.");
+                status.Text=hint;
+                MessageBox.Show(this,hint,Text,MessageBoxButtons.OK,MessageBoxIcon.Information);
             }));
             bool optional=false;
             ThreadPool.QueueUserWorkItem(_=>{

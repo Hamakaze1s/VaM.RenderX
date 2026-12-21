@@ -4,7 +4,7 @@
 
 ## First install
 
-Download the Windows x64 ZIP from the [v0.1.0-alpha.1 release](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.1) and extract it before opening Setup. The ZIP includes SHA-256 hashes for the installer and its components. The installer is unsigned.
+Download the Windows x64 ZIP from [Releases](https://github.com/Hamakaze1s/VaM.RenderX/releases) and extract it before opening Setup. The ZIP includes SHA-256 hashes for the installer and its components. The installer is unsigned.
 
 Start with a separate VaM 1.x x64 copy. Exit every VaM process, including desktop instances. Keep the installer for launching VR, upgrading, recovery and removal. This build recognizes the tested stock OpenVR binary (SHA-256 prefix 74EEB0C9). Restore third-party OpenVR replacements or proxy loaders with their original tools before continuing. Keep a backup of any files you changed.
 
@@ -12,6 +12,23 @@ Start with a separate VaM 1.x x64 copy. Exit every VaM process, including deskto
 2. Choose an optional NR runtime or skip it. Click **Install RenderX** and confirm the directory and components. Setup backs up OpenVR, replaces it in this game directory, and installs the plugins before processing NR. Existing models are checked locally.
 3. Connect Quest 3 through Virtual Desktop. Start with SSW off. Use **Launch VR** to activate the private OpenXR layer for this process. Direct game launches and other launchers are outside this tested flow. No separate OFXR tray is needed.
 4. Complete VaM’s first-run prompts before opening its normal menu. Press B or Y for VaM’s menu. Select **RenderX** on the right. Under **Frames**, try Hybrid first, then DLSS FG. Loss of camera data can switch generation back to Hybrid. Under **DLSS NR**, enable neural rendering manually and start with a low processing resolution. Installing a runtime leaves NR activation under your control. Use **Overlay** to compare game and output FPS. Headset Hz shows the display target.
+
+## Upgrade
+
+You can upgrade from alpha.1 without uninstalling it. Keep the old installer in case you want to switch back.
+
+1. Close all VaM windows and the old installer. Extract the [alpha.2 Windows x64 ZIP](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.2) to a new folder outside the game.
+2. Run the new `RenderX.Setup.exe` and select the same `VaM.exe` you used before. Look for **Upgrade to v0.1.0-alpha.2**. If you see **Install RenderX**, check that you selected the right copy of VaM.
+3. To update only RenderX, choose **Skip and keep existing settings**. Setup keeps your NR runtimes, settings and shared BepInEx installation. Click **Upgrade to v0.1.0-alpha.2** and confirm.
+4. Click **Check** when the upgrade finishes. Use the new installer to **Launch VR** from now on. If another plugin changed a managed file, back it up and resolve the conflict before proceeding.
+
+**Interrupted upgrade** — Keep `RenderX-stage-*`, exit VaM, select the same folder in the installer that was interrupted and click **Recover**. You can then retry the upgrade.
+
+**Downgrade after a successful upgrade** — Choose **Uninstall** in alpha.2 Setup, then reinstall with the [alpha.1 installer](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.1). Settings and NR files are kept. The older installer cannot overwrite alpha.2 directly.
+
+## Desktop mode
+
+Use VaM's `VaM (Desktop Mode).bat` to go straight to desktop mode. Starting in alpha.2, opening `VaM.exe` without an available OpenXR headset lets Unity fall back to desktop. On alpha.1, use the desktop script if you see `XR_ERROR_FORM_FACTOR_UNAVAILABLE`. Use **Launch VR** for VR frame generation.
 
 ## Hardware and runtime choice
 
@@ -54,10 +71,10 @@ With the core installed and VaM closed, put verified DLLs at these paths relativ
 
 For a ShortFuse-only install, create an empty file called `use-shortfuse` with no extension under `BepInEx/RenderX.NR/`. Remove that marker to select NVIDIA. Setup handles the marker when you select a runtime. **Diagnostics** should report the relevant file as verified. Hardware support still requires a successful run.
 
-## Troubleshooting, upgrades and removal
+## Troubleshooting and removal
 
 - Retry a timeout. A VPN may be needed in China. Third-party downloads can change or disappear. For a 404 or unavailable range, import the exact offline files above. Reject unexpected hashes or signatures. You can skip NR and keep the core. To reclaim space, close Setup and remove downloaded files under `%LOCALAPPDATA%/VaM.RenderX/Downloads`.
 - Exit any other VaM process first. For disabled NR, check your runtime, restart status and in-game message. Under heavy load, disable NR or lower processing resolution. We have seen a device loss under heavy load and intermittent crashes during scene loading. Causes remain under investigation. Stop if failures recur and note the steps and error code.
-- Upgrade using the newer installer in the same directory. If the core install stops unexpectedly, keep `RenderX-stage-*`, exit VaM and choose **Recover** in the interrupted version. For an interrupted BepInEx install, keep `RenderX-loader.pending` and retry the same version. Back up and report any conflicts.
+- For an interrupted core install, follow the recovery steps under [Upgrade](#upgrade). For an interrupted BepInEx install, keep `RenderX-loader.pending` and retry the same version. Back up and report any conflicts.
 - **Uninstall** restores stock OpenVR and removes managed plugins. It retains shared BepInEx, NR runtimes and settings. For a full personal reset, back up `BepInEx/config/local.renderx.cfg`, `BepInEx/config/RenderX` and `BepInEx/RenderX.NR` before removing only the RenderX files you no longer need.
 - After exiting VaM, use **Diagnostics** to create a new text file. Review it before sharing via the bug template. It contains no raw logs and is never uploaded automatically. Keep game files, private screenshots, crash dumps and scenes out of bug reports.
