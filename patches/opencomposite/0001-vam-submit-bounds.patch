@@ -1,0 +1,216 @@
+diff --git a/DrvOpenXR/XrHMD.cpp b/DrvOpenXR/XrHMD.cpp
+index ffeab79..be08243 100644
+--- a/DrvOpenXR/XrHMD.cpp
++++ b/DrvOpenXR/XrHMD.cpp
+@@ -1,4 +1,6 @@
+ //
++#include <chrono>
++#include <thread>
+ // Created by ZNix on 25/10/2020.
+ //
+ 
+diff --git a/OpenOVR/Compositor/compositor.cpp b/OpenOVR/Compositor/compositor.cpp
+index c9456b5..0e954a3 100644
+--- a/OpenOVR/Compositor/compositor.cpp
++++ b/OpenOVR/Compositor/compositor.cpp
+@@ -21,6 +21,13 @@ void Compositor::Invoke(const vr::Texture_t* texture, const vr::VRTextureBounds_
+ 	subImage.imageArrayIndex = 0; // This is *not* the swapchain index
+ 	XrExtent2Di src = GetSrcSize();
+ 	CalculateViewport(invertInCompositor ? nullptr : bounds, src.width, src.height, true, subImage.imageRect);
++	{
++		static int rxN = 0;
++		rxN++;
++		if (rxN <= 6 || rxN % 200 == 0)
++			OOVR_LOGF("RX invoke n=%d src=%dx%d bounds=%s rect=%d,%d %dx%d", rxN, src.width, src.height, bounds ? "yes" : "null",
++			    subImage.imageRect.offset.x, subImage.imageRect.offset.y, subImage.imageRect.extent.width, subImage.imageRect.extent.height);
++	}
+ }
+ 
+ bool Compositor::CalculateViewport(const vr::VRTextureBounds_t* ptrBounds, int32_t width, int32_t height, bool supportsInvert, XrRect2Di& viewport)
+diff --git a/OpenOVR/Compositor/dx11compositor.cpp b/OpenOVR/Compositor/dx11compositor.cpp
+index 2ed44d2..7d7b03a 100644
+--- a/OpenOVR/Compositor/dx11compositor.cpp
++++ b/OpenOVR/Compositor/dx11compositor.cpp
+@@ -4,6 +4,8 @@
+ 
+ #include "dx11compositor.h"
+ 
++extern bool rx_flip_copy;
++
+ #include "../Misc/Config.h"
+ #include "../Misc/xr_ext.h"
+ 
+@@ -30,6 +32,13 @@ psIn vs_fs(uint vI : SV_VERTEXID)
+ 	return output;
+ }
+ 
++float4 ps_flip(psIn inputPS) : SV_TARGET
++{
++	uint w, h;
++	shaderTexture.GetDimensions(w, h);
++	return shaderTexture.Load(int3(int(inputPS.pos.x), int(h) - 1 - int(inputPS.pos.y), 0));
++}
++
+ float4 ps_fs(psIn inputPS) : SV_TARGET
+ {
+ 	float4 textureColor = shaderTexture.Sample(SampleType, inputPS.tex);
+@@ -110,6 +119,8 @@ DX11Compositor::DX11Compositor(ID3D11Texture2D* initial)
+ 	ID3DBlob* fs_pixel_shader_blob = d3d_compile_shader(fs_shader_code, "ps_fs", "ps_5_0");
+ 	OOVR_FAILED_DX_ABORT(device->CreateVertexShader(fs_vert_shader_blob->GetBufferPointer(), fs_vert_shader_blob->GetBufferSize(), nullptr, &fs_vshader));
+ 	OOVR_FAILED_DX_ABORT(device->CreatePixelShader(fs_pixel_shader_blob->GetBufferPointer(), fs_pixel_shader_blob->GetBufferSize(), nullptr, &fs_pshader));
++	ID3DBlob* flip_blob = d3d_compile_shader(fs_shader_code, "ps_flip", "ps_5_0");
++	OOVR_FAILED_DX_ABORT(device->CreatePixelShader(flip_blob->GetBufferPointer(), flip_blob->GetBufferSize(), nullptr, &rx_flip_pshader));
+ 
+ 	// Create a texture sampler state description.
+ 	D3D11_SAMPLER_DESC samplerDesc;
+@@ -384,6 +395,70 @@ void DX11Compositor::CopyToSwapchain(const vr::Texture_t* texture, const vr::VRT
+ 			context->RSSetScissorRects(numScissors, scissors.data());
+ 
+ 		context->RSSetState(pRSState);
++	} else if (rx_flip_copy && !bounds && srcDesc.ArraySize == 1 && !swapchain_rtvs.empty()) {
++		// RenderX: copy the whole source into the swapchain image upside down.
++		ID3D11Texture2D* readTex = src;
++		if (srcDesc.SampleDesc.Count > 1) {
++			context->ResolveSubresource(resolvedMSAATextures[currentIndex], 0, src, 0, srcDesc.Format);
++			readTex = resolvedMSAATextures[currentIndex];
++		}
++		D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
++		srvDesc.Format = (DXGI_FORMAT)createInfo.format;
++		srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
++		srvDesc.Texture2D.MipLevels = 1;
++		ID3D11ShaderResourceView* srv = nullptr;
++		OOVR_FAILED_DX_ABORT(device->CreateShaderResourceView(readTex, &srvDesc, &srv));
++
++		ID3D11RenderTargetView* oldRtv = nullptr;
++		ID3D11DepthStencilView* oldDsv = nullptr;
++		context->OMGetRenderTargets(1, &oldRtv, &oldDsv);
++		ID3D11ShaderResourceView* oldSrv = nullptr;
++		context->PSGetShaderResources(0, 1, &oldSrv);
++		ID3D11VertexShader* oldVs = nullptr;
++		ID3D11PixelShader* oldPs = nullptr;
++		context->VSGetShader(&oldVs, nullptr, nullptr);
++		context->PSGetShader(&oldPs, nullptr, nullptr);
++		ID3D11BlendState* oldBlend = nullptr;
++		float oldFactor[4];
++		UINT oldMask = 0;
++		context->OMGetBlendState(&oldBlend, oldFactor, &oldMask);
++		ID3D11RasterizerState* oldRs = nullptr;
++		context->RSGetState(&oldRs);
++		UINT numViewPorts = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
++		D3D11_VIEWPORT oldViewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
++		context->RSGetViewports(&numViewPorts, oldViewports);
++		D3D11_PRIMITIVE_TOPOLOGY oldTopology;
++		context->IAGetPrimitiveTopology(&oldTopology);
++		ID3D11InputLayout* oldLayout = nullptr;
++		context->IAGetInputLayout(&oldLayout);
++
++		D3D11_VIEWPORT vp = { 0.0f, 0.0f, (float)createInfo.width, (float)createInfo.height, 0.0f, 1.0f };
++		context->RSSetViewports(1, &vp);
++		context->RSSetState(nullptr);
++		context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
++		context->OMSetRenderTargets(1, &swapchain_rtvs[currentIndex], nullptr);
++		context->IASetInputLayout(nullptr);
++		context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
++		context->VSSetShader(fs_vshader, nullptr, 0);
++		context->PSSetShader(rx_flip_pshader, nullptr, 0);
++		context->PSSetShaderResources(0, 1, &srv);
++		context->Draw(4, 0);
++
++		ID3D11ShaderResourceView* nullSrv = nullptr;
++		context->PSSetShaderResources(0, 1, oldSrv ? &oldSrv : &nullSrv);
++		context->OMSetRenderTargets(1, &oldRtv, oldDsv);
++		context->VSSetShader(oldVs, nullptr, 0);
++		context->PSSetShader(oldPs, nullptr, 0);
++		context->OMSetBlendState(oldBlend, oldFactor, oldMask);
++		context->RSSetState(oldRs);
++		if (numViewPorts)
++			context->RSSetViewports(numViewPorts, oldViewports);
++		context->IASetPrimitiveTopology(oldTopology);
++		context->IASetInputLayout(oldLayout);
++		for (IUnknown* u : { (IUnknown*)oldRtv, (IUnknown*)oldDsv, (IUnknown*)oldSrv, (IUnknown*)oldVs, (IUnknown*)oldPs, (IUnknown*)oldBlend, (IUnknown*)oldRs, (IUnknown*)oldLayout })
++			if (u)
++				u->Release();
++		srv->Release();
+ 	} else {
+ 		// Apparently SteamVR supports apps just sending array textures without specifying what's what.
+ 		const int arrayIndex = (srcDesc.ArraySize > 1 && eye.has_value()) ? static_cast<int>(*eye) : 0;
+diff --git a/OpenOVR/Compositor/dx11compositor.h b/OpenOVR/Compositor/dx11compositor.h
+index 1f8fa64..c5c1d20 100644
+--- a/OpenOVR/Compositor/dx11compositor.h
++++ b/OpenOVR/Compositor/dx11compositor.h
+@@ -30,6 +30,7 @@ protected:
+ 	ID3D11SamplerState* quad_sampleState;
+ 	ID3D11VertexShader* fs_vshader;
+ 	ID3D11PixelShader* fs_pshader;
++	ID3D11PixelShader* rx_flip_pshader = nullptr;
+ 
+ 	std::vector<XrSwapchainImageD3D11KHR> imagesHandles;
+ 	std::vector<ID3D11RenderTargetView*> swapchain_rtvs;
+diff --git a/OpenOVR/Reimpl/BaseCompositor.cpp b/OpenOVR/Reimpl/BaseCompositor.cpp
+index da173a8..252dbfe 100644
+--- a/OpenOVR/Reimpl/BaseCompositor.cpp
++++ b/OpenOVR/Reimpl/BaseCompositor.cpp
+@@ -237,12 +237,63 @@ std::unique_ptr<Compositor> BaseCompositor::CreateCompositorAPI(const vr::Textur
+ 	return comp;
+ }
+ 
++// RenderX: set when the submitted image must be flipped vertically while copying.
++bool rx_flip_copy = false;
++
+ ovr_enum_t BaseCompositor::Submit(EVREye eye, const Texture_t* texture, const VRTextureBounds_t* bounds, EVRSubmitFlags submitFlags)
+ {
+ 	if (BaseClientCore::appType == vr::VRApplication_Background) {
+ 		OOVR_ABORT("Error - application with type VRApplication_Background should not be submitting!");
+ 	}
+ 
++	{
++		// RenderX diagnostic: dump the raw submit arguments for the first calls.
++		static int rxCount = 0;
++		if (rxCount < 24) {
++			rxCount++;
++			const uint32_t* raw = (const uint32_t*)bounds;
++			if (bounds)
++				OOVR_LOGF("RX submit eye=%d type=%d cs=%d flags=0x%x bounds=%p raw=%08x %08x %08x %08x f=%f %f %f %f",
++				    (int)eye, (int)texture->eType, (int)texture->eColorSpace, (int)submitFlags, (const void*)bounds,
++				    raw[0], raw[1], raw[2], raw[3], bounds->uMin, bounds->vMin, bounds->uMax, bounds->vMax);
++			else
++				OOVR_LOGF("RX submit eye=%d type=%d cs=%d flags=0x%x bounds=null", (int)eye, (int)texture->eType, (int)texture->eColorSpace, (int)submitFlags);
++		}
++	}
++	// RenderX fix: VaM (Unity 2018) hands over bounds whose vMin/uMax are garbage. Rebuild invalid
++	// fields for a side-by-side double-wide texture so the runtime receives a valid rect.
++	VRTextureBounds_t rxFixed;
++	if (bounds) {
++		auto bad = [](float v) { return !(v >= 0.0f && v <= 1.0f); };
++		if (bad(bounds->uMin) || bad(bounds->uMax) || bad(bounds->vMin) || bad(bounds->vMax)) {
++			rxFixed = *bounds;
++			if (bad(rxFixed.uMin))
++				rxFixed.uMin = eye == Eye_Left ? 0.0f : 0.5f;
++			if (bad(rxFixed.uMax))
++				rxFixed.uMax = rxFixed.uMin + 0.5f;
++			rxFixed.vMin = 0.0f;
++			rxFixed.vMax = 1.0f;
++			rx_flip_copy = true;
++			static bool rxLogged = false;
++			if (!rxLogged) {
++				rxLogged = true;
++				OOVR_LOGF("RX fixed bounds eye=%d -> %f %f %f %f", (int)eye, rxFixed.uMin, rxFixed.vMin, rxFixed.uMax, rxFixed.vMax);
++			}
++			bounds = &rxFixed;
++		} else if (bounds->vMin > bounds->vMax) {
++			// Valid but vertically flipped bounds: OpenXR rects cannot flip. Submit unflipped and flip in the copy.
++			rxFixed = *bounds;
++			rxFixed.vMin = bounds->vMax;
++			rxFixed.vMax = bounds->vMin;
++			rx_flip_copy = true;
++			static bool rxFlipLogged = false;
++			if (!rxFlipLogged) {
++				rxFlipLogged = true;
++				OOVR_LOGF("RX unflipped bounds eye=%d -> %f %f %f %f", (int)eye, rxFixed.uMin, rxFixed.vMin, rxFixed.uMax, rxFixed.vMax);
++			}
++			bounds = &rxFixed;
++		}
++	}
+ 	bool isFirstEye = !leftEyeSubmitted && !rightEyeSubmitted;
+ 
+ 	bool eyeState = false;

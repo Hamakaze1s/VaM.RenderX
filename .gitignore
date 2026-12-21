@@ -1,0 +1,17 @@
+/artifacts/
+/build/
+/dist/
+/local/
+/external/
+*.dll
+*.exe
+*.lib
+*.pdb
+*.var
+*.zip
+*.log
+*.ini
+*.cfg
+*.user
+.vs/
+.env*

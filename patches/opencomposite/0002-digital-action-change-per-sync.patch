@@ -1,0 +1,43 @@
+diff --git a/OpenOVR/Reimpl/BaseInput.cpp b/OpenOVR/Reimpl/BaseInput.cpp
+index 1091a21..33ba0dd 100644
+--- a/OpenOVR/Reimpl/BaseInput.cpp
++++ b/OpenOVR/Reimpl/BaseInput.cpp
+@@ -1339,6 +1339,7 @@ EVRInputError BaseInput::UpdateActionState(VR_ARRAY_COUNT(unSetCount) VRActiveAc
+ 	syncInfo.countActiveActionSets = aas.size();
+ 	OOVR_FAILED_XR_ABORT(xrSyncActions(xr_session.get(), &syncInfo));
+ 	syncSerial++;
++	syncSerialAction++;
+ 
+ 	for (size_t i = 0; i < allSubactionPaths.size(); i++) {
+ 		auto handDevice = BackendManager::Instance().GetBackendInstance()->GetDeviceByHand(static_cast<ITrackedDevice::TrackedDeviceType>(i));
+@@ -1622,11 +1623,14 @@ EVRInputError BaseInput::GetDigitalActionData(VRActionHandle_t action, InputDigi
+ 	}
+ 
+ 	if (pActionData->bActive) {
+-		if (syncSerialDigital > act->previousSerial) {
++		// RenderX: syncSerialDigital advances after xrEndFrame on the render thread. When the game's next Update read
++		// this before the previous frame was submitted (multithreaded rendering under load), the old delta was reused
++		// and one press was reported on two consecutive frames (VaM's B menu closed and reopened). Latch per game sync.
++		if (syncSerialAction > act->previousSerial) {
+ 			const float fState = pActionData->bState ? 1.0f : 0.0f;
+ 			act->deltaState.x = fState - act->previousState.x;
+ 			act->previousState.x = fState;
+-			act->previousSerial = syncSerialDigital;
++			act->previousSerial = syncSerialAction;
+ 		}
+ 		pActionData->bChanged |= act->deltaState.x != 0.0;
+ 	}
+diff --git a/OpenOVR/Reimpl/BaseInput.h b/OpenOVR/Reimpl/BaseInput.h
+index 09286c4..f272d34 100644
+--- a/OpenOVR/Reimpl/BaseInput.h
++++ b/OpenOVR/Reimpl/BaseInput.h
+@@ -773,6 +773,9 @@ private:
+ 
+ 	// For some reason, the behavior is different for digital input actions
+ 	uint64_t syncSerialDigital = 0;
++	// RenderX: incremented only by the game's UpdateActionState, on the game's own thread. Digital action deltas are
++	// latched per game sync (SteamVR's bChanged: changed since the previous UpdateActionState).
++	uint64_t syncSerialAction = 0;
+ 
+ 	bool hasLoadedActions = false;
+ 	std::string loadedActionsPath;
