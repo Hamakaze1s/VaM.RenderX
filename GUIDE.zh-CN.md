@@ -4,6 +4,8 @@
 
 ## 首次安装
 
+从 [v0.1.0-alpha.1 发布页](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.1) 下载 Windows x64 ZIP 并解压。包内有安装器及组件的 SHA-256 清单。安装器未签名。
+
 建议先用独立 VaM 1.x x64 副本。退出所有 VaM 实例，包括桌面版。保留安装器，安装、启动 VR、升级、恢复和卸载都用它。当前只识别测试过的原版 OpenVR（SHA256 前八位 74EEB0C9）。已有其他 OpenComposite、来历不明的代理或被修改的插件时先用原工具恢复。不要删除不认识的 DLL。
 
 1. 运行 `RenderX.Setup.exe`，点击**选择 VaM.exe**。安装器保留现有兼容 BepInEx 5 x64。缺失时会在确认后安装共享加载器。

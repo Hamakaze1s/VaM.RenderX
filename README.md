@@ -6,9 +6,9 @@ RenderX adds VR frame generation, optional DLSS Neural Rendering, an in-game pan
 
 ## Get started
 
-**Source preview.** To try it now, follow the [build instructions](docs/BUILDING.md) to make a local installer. Prebuilt installers will appear under [Releases](https://github.com/Hamakaze1s/VaM.RenderX/releases) when available.
+[Download v0.1.0-alpha.1 for Windows x64](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.1). This is an Alpha prerelease.
 
-1. Keep your locally built installer outside the game folder.
+1. Download `VaM.RenderX-v0.1.0-alpha.1-win-x64.zip` from the release and extract it outside the game folder.
 2. Close VaM. Run `RenderX.Setup.exe`, select `VaM.exe`, choose an optional NR runtime and click **Install RenderX**.
 3. Connect Virtual Desktop and click **Launch VR**. Open VaM’s menu with B or Y, then select **RenderX** on the right.
 

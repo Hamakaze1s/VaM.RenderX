@@ -4,6 +4,8 @@
 
 ## First install
 
+Download the Windows x64 ZIP from the [v0.1.0-alpha.1 release](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.1) and extract it before opening Setup. The ZIP includes SHA-256 hashes for the installer and its components. The installer is unsigned.
+
 Start with a separate VaM 1.x x64 copy. Exit every VaM process, including desktop instances. Keep the installer for launching VR, upgrading, recovery and removal. This build recognizes the tested stock OpenVR binary (SHA-256 prefix 74EEB0C9). Restore third-party OpenVR replacements or proxy loaders with their original tools before continuing. Keep a backup of any files you changed.
 
 1. Run `RenderX.Setup.exe` and browse to `VaM.exe`. Setup keeps a compatible BepInEx 5 x64 installation. If missing, it offers to install the shared loader.

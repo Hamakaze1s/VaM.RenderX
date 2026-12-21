@@ -12,9 +12,9 @@ pwsh -File ./scripts/Build.ps1 -GameRoot $env:VAM_ROOT -OfxrSource $env:OFXR_SOU
 
 The outputs are `artifacts/product/RenderX.dll` and `artifacts/product/RenderXGuides.dll`. The build reads the local game assemblies without installing anything. VR rendering also requires compatible patched OpenComposite and OFXR builds. The command above builds the two plugins only. See [dependency notices](../THIRD_PARTY_NOTICES.md).
 
-## Local integration test
+## Build the installer
 
-The optional local setup harness requires a separate, matching private OFXR build with its hash inventory and the tested OpenComposite rx2 binary. It embeds third-party files in a local executable. These inputs are outside this source snapshot. Do not publish the generated executable without completing the third-party and corresponding-source review.
+The optional local setup harness requires a separate, matching private OFXR build with its hash inventory and the tested OpenComposite rx2 binary. It embeds bridge components and the official NVIDIA FG runtime. The build inputs are obtained separately. See the component notices and the release manifest for the shipped versions.
 
 ```powershell
 pwsh -File ./scripts/Build-LocalSetup.ps1 -LayerBuild $env:OFXR_BUILD -OpenComposite $env:OPENCOMPOSITE_DLL
@@ -35,7 +35,7 @@ pwsh -File ./scripts/Build-Ofxr.ps1 -RenderXMenu -OutDir local/tools/ofxr-render
 
 4. Review the resulting `local/tools/src/openovr-build/bin/Release/vrclient_x64.dll`. Native rebuilds can differ byte-for-byte. Set OPENCOMPOSITE_DLL to the reviewed path and OFXR_BUILD to the output directory containing build-info.txt. The default installer requires the original tested rx2 hash. For an independently audited rebuild only, pass `-VerifiedBridgeSha256` with its expected 64-digit SHA-256 to Build-LocalSetup.ps1. This embeds exactly one accepted bridge identity. Use the matching installer for removal before switching bridge builds. This option does not permit replacing an unknown installed OpenVR DLL.
 
-See the [component list](../THIRD_PARTY_NOTICES.md) and retain upstream notices. The local binary remains an integration candidate pending redistribution review.
+See the [component list](../THIRD_PARTY_NOTICES.md) for the upstream terms and notices. For release builds, match the tested payload hashes listed in the release manifest.
 ## End-to-end build with a locally rebuilt OpenComposite
 
 After the two bridge builds above, run from the repository root. Set VAM_ROOT to your own VaM folder with BepInEx 5 x64. Use a separate stock-OpenVR VaM copy when running the installer. The x64 Vulkan mini SDK and OFXR release ZIP are build inputs from upstream.
