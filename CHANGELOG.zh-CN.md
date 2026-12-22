@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · [使用指南](GUIDE.zh-CN.md)
 
+## [v0.1.0-alpha.5](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.5) · 2026-12-23
+
+- 混合插帧和 DLSS FG 新增 3 倍插帧。适合头显为 90 或 120 Hz、游戏帧率达不到刷新率一半的情况。4 倍画面尚不稳定，暂不开放。
+- 修复同时开启 DLSS NR 和插帧时，人物和皮肤持续闪烁的问题。
+- 修复只开 DLSS NR、不开插帧时，只有一只眼有效果且两眼不同步的问题。
+- 支持从 alpha.1、alpha.2 或 alpha.3 原地升级，保留现有配置与 NR 运行库。alpha.4 没有公开发布。
+
 ## [v0.1.0-alpha.3](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.3) · 2026-12-22
 
 - VR 中 Touch 手柄改为遵循 VaM 自身的手柄设置：摇杆按下的功能（互换移动和转向、抓取世界或两者都要）、禁用自由移动、互换抓取和扳机，以及抓取加扳机切换手。只对默认 Touch 绑定生效，不改动自定义 SteamVR 绑定。如需保持旧行为，在 `BepInEx/config/local.renderx.cfg` 的 `[Input]` 下设置 `TouchCompatibility = false`。

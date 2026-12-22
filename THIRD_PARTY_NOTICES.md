@@ -5,7 +5,7 @@ Original RenderX code is licensed under [GNU GPL version 3 only](LICENSE) (SPDX 
 | Component | Version used for integration | Terms and origin |
 |---|---|---|
 | OpenComposite | cff07db75c4823afe93ed7027b03d5f7bc86f164 | [GPL-3.0-or-later](https://gitlab.com/znixian/OpenOVR/-/tree/cff07db75c4823afe93ed7027b03d5f7bc86f164). Local patches adjust eye bounds, controller input, startup error handling and diagnostic paths. |
-| OFXR-Bridge | f56a5e8762a491f7c88c3f09ed06a09c6530c986 | [GPL-3.0 and upstream notices](https://github.com/Hamakaze1s/OFXR-Bridge/tree/f56a5e8762a491f7c88c3f09ed06a09c6530c986/licenses). RenderX adds meter, runtime selection and NR diagnostics. |
+| OFXR-Bridge | 15dbe8fd3154263042952969214367e33d12a008 | [GPL-3.0 and upstream notices](https://github.com/Hamakaze1s/OFXR-Bridge/tree/15dbe8fd3154263042952969214367e33d12a008/licenses). The fork fixes DLSS NR on double-wide eye images. RenderX adds meter, multiplier, runtime selection and NR diagnostics. |
 | BepInEx | 5.4.21 | [MIT](https://github.com/BepInEx/BepInEx/blob/v5.4.21/LICENSE). Existing installations are preserved. Optional fresh installs download [5.4.23.6](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) ([MIT](https://github.com/BepInEx/BepInEx/blob/v5.4.23.6/LICENSE)) and its bundled dependencies from upstream. |
 
 This source snapshot contains no game assets, Unity assemblies, NVIDIA SDK, runtime DLLs or third-party executables. The GPL grant for RenderX does not extend to those components. NVIDIA SDKs have [separate terms](https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt).

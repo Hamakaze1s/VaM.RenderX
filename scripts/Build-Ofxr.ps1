@@ -6,8 +6,8 @@
 # running copy for hash comparison. build-info.txt in the output records inputs and output hashes.
 [CmdletBinding()]
 param(
-    [string]$Branch = 'renderx/v1344',
-    [string]$Commit = 'f56a5e8762a491f7c88c3f09ed06a09c6530c986',   # provider API V3-V5 (V5: D3D11 guide intake; V4 edits under the settings lock), meter NR state and GPU timing, DLSS FG guide watchdog, on upstream v1344 (ca92dfe)
+    [string]$Branch = 'renderx/nr-eye-region',
+    [string]$Commit = '15dbe8fd3154263042952969214367e33d12a008',   # Post-Tonemap NR fixes for one double-wide image per eye (bridge fences, eye region), provider API V3-V5 (V5: D3D11 guide intake; V4 edits under the settings lock), meter NR state and GPU timing, DLSS FG guide watchdog, on upstream v1344 (ca92dfe)
     [string]$OutDir,
     [switch]$RenderXMenu,
     [switch]$SkipDeps)
@@ -162,7 +162,7 @@ $nr = Join-Path $release 'ofxr\nvngx_dlssnr.dll'
 if (Test-Path -LiteralPath $nr) { Copy-Item $nr (Join-Path $out 'ofxr') }
 $info = @("OFXR-Bridge $Commit ($Branch)", "DLSS $dlssCommit")
 foreach ($k in 'OpenVR', 'Streamline', 'FidelityFX') { $info += "$k $($pins[$k].Tag) $($pins[$k].Commit)" }
-if ($RenderXMenu) { $info += "RenderX V9 $((Get-FileHash $nrStatus).Hash)", "RenderX V8 $((Get-FileHash $runtime).Hash)", "RenderX V7 $((Get-FileHash $include).Hash)" }
+if ($RenderXMenu) { $info += "RenderX V9 $((Get-FileHash $nrStatus).Hash)", "RenderX V8 $((Get-FileHash $runtime).Hash)", "RenderX V7/V10 $((Get-FileHash $include).Hash)" }
 $info += "vulkan-1.lib $vulkanSha256", '', 'SHA256:'
 $info += Get-ChildItem -LiteralPath $out -Recurse -File | Sort-Object FullName | ForEach-Object {
     "$((Get-FileHash -LiteralPath $_.FullName).Hash)  $([IO.Path]::GetRelativePath($out, $_.FullName) -replace '\\', '/')"

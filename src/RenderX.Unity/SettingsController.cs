@@ -215,6 +215,13 @@ namespace RenderX
             Refresh();
         }
 
+        // Applies to the active backend only; OFXR restores each backend's own multiplier when switching.
+        public void SetMultiplier(int multiplier)
+        {
+            if (!Ofxr.HasMultiplier || multiplier < 2 || multiplier > 4) return;
+            Send("multiplier=" + multiplier, OfxrClient.FrameMultiplier, x => { x.reserved = (uint)multiplier; return x; });
+        }
+
         public void SetPreset(int preset)
         {
             Send("preset=" + preset, OfxrClient.NrPreset, x => { x.nr.preset = preset; return x; });

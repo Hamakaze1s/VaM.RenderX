@@ -2,6 +2,13 @@
 
 [简体中文](CHANGELOG.zh-CN.md) · [User guide](GUIDE.md)
 
+## [v0.1.0-alpha.5](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.5) · 2026-12-23
+
+- Added 3X frame generation for Hybrid and DLSS FG. It helps when the headset runs at 90 or 120 Hz and the game cannot reach half of that. 4X stays disabled because its picture is not stable yet.
+- Fixed flickering skin and characters when DLSS NR and frame generation were on together.
+- Fixed DLSS NR without frame generation showing in only one eye, with the two eyes out of step.
+- Upgrade directly from alpha.1, alpha.2 or alpha.3 while keeping settings and NR runtimes. There was no public alpha.4.
+
 ## [v0.1.0-alpha.3](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.3) · 2026-12-22
 
 - Touch controllers now follow VaM's own controller settings in VR: thumbstick click (swap move and turn, grab world, or both), disable free move, swap grab and trigger, and the grab plus trigger hand toggle. This applies to the default Touch bindings; custom SteamVR bindings are left alone. To keep the previous behavior, set `TouchCompatibility = false` under `[Input]` in `BepInEx/config/local.renderx.cfg`.

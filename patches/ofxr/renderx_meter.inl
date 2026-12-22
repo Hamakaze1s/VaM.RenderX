@@ -30,6 +30,27 @@ extern "C" __declspec(dllexport) int OFXR_RenderXScaleV6(int scale,uint64_t expe
         }, &scale,expected,revision);
     } catch(...){return 0;}
 }
+// Frame-generation multiplier of the active generation view (OFXR keeps one per backend).
+// 0 queries: (dlssg_max_multiplier << 8) | requested multiplier, -2 when the revision moved.
+// 2..4 sets it with OFXR's own encoding: DLSS-G 3X is triple_frame_gen, 4X frame_multiplier 4;
+// the other routes store the multiplier directly. Auto is switched off.
+extern "C" __declspec(dllexport) int OFXR_RenderXMultiplierV10(int multiplier,uint64_t expected,uint64_t* revision) noexcept {
+    try {
+        if(multiplier==0){
+            const auto s=autonomous::snapshot();
+            if(s.revision!=expected)return -2;
+            const int max=int(std::min(s.runtime.dlssg_max_multiplier,15U));
+            return (max<<8)|std::clamp(autonomous::generation_multiplier(s.desired),1,15);
+        }
+        if(multiplier<2||multiplier>4||!expected||!revision)return -1;
+        return autonomous::request_edit_at([](autonomous::Settings& e,const void* p){
+            const int m=*static_cast<const int*>(p);
+            e.auto_multiplier=false;
+            if(e.frame_generation==2){e.triple_frame_gen=m>=3;e.frame_multiplier=m==4?4:2;}
+            else e.frame_multiplier=m;
+        }, &multiplier,expected,revision);
+    } catch(...){return 0;}
+}
 struct Drawing {
     HDC dc=CreateCompatibleDC(nullptr);
     HBITMAP bitmap{};

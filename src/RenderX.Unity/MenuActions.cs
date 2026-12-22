@@ -36,7 +36,8 @@ namespace RenderX
         {
             var g=Control.Guides;
             return (Locked?1:0)|(Api.HasMeter?2:0)|(g&&g.Running?4:0)|(g&&g.Paused?8:0)|
-                (g&&g.Publishing?16:0)|(Api.Current.afwOnly!=0?32:0)|(Api.Current.nrMissing!=0?64:0)|(Api.Scale>0?128:0)|((int)Api.ModelFile<<8)|(Api.RuntimeMask<<12);
+                (g&&g.Publishing?16:0)|(Api.Current.afwOnly!=0?32:0)|(Api.Current.nrMissing!=0?64:0)|(Api.Scale>0?128:0)|((int)Api.ModelFile<<8)|(Api.RuntimeMask<<12)|
+                (Api.Multiplier<<16)|(Api.DlssMax<<20);
         }
         public void Refresh()
         {
@@ -88,6 +89,8 @@ namespace RenderX
             else if(Control.RestoreBlocked || (Control.PreferDlssFg.Value && s.desired.fgGeneration==3 && s.desired.fgEnabled!=0))
                 text=L("当前为混合插帧，等待镜头补偿","Hybrid active. Check camera data.");
             else if(s.desired.fgEnabled!=0 && s.generationState==OfxrClient.GenerationPaused)text=L("插帧已暂停","Frame generation paused");
+            else if(s.desired.fgEnabled!=0 && s.generationState==OfxrClient.MultiFrameUnsupported)
+                text=string.Format(L("显卡不支持该倍数，当前 {0}×","Multiplier unsupported by GPU, running {0}×"),s.frameMultiplier);
             else
             {
                 warn=false;
@@ -213,8 +216,18 @@ namespace RenderX
                     int gen=fixture?(state==2?0:1):d.fgGeneration==2?1:d.fgGeneration==3?0:-1;
                     Row(1,L("生成方式","Method"),L("混合插帧|DLSS FG","Hybrid|DLSS FG"),gen,i=>Control.ToggleBackend(),busy||gen<0,"",!fixture&&gen==0&&(!g||!g.Publishing)?1:2);
                     Row(2,L("镜头运动补偿","Camera motion"),toggle,fixture||g&&!g.Paused?1:0,i=>Control.ToggleGuides(),busy||(!fixture&&(!g||!g.Running)),L("DLSS FG 需要开启","Required for DLSS FG"));
-                    Row(3,L("插帧倍数","Multiplier"),"2×|3×|4×",fixture?0:d.fgMultiplier-2,
-                        i=>Control.Send("2x",12,s=>{s.fgMultiplier=2;s.fgAuto=0;return s;}),busy,L("暂仅支持 2×","Only 2× available"),1);
+                    bool multi=fixture||Api.HasMultiplier;
+                    int mult=fixture?2:Api.HasMultiplier?Api.Multiplier:d.fgMultiplier;
+                    // 4× is withheld from releases: tearing at 4× through OFXR's D3D11 bridge (2026-12-22, under investigation).
+                    const int widest=2;
+                    int choices=!multi?1:gen==1&&Api.DlssMax>=2?Math.Min(widest,Api.DlssMax-1):widest;
+                    float hz=fixture?0:Api.Current.displayHz;
+                    string multHint=!multi?L("3× 需要新版 OFXR","Update OFXR for 3×"):
+                        choices==1?L("显卡仅支持 2×","GPU supports 2× only"):
+                        mult>=3&&hz>1?string.Format(L("游戏需达到 {0:F0} 帧/秒","Game needs {0:F0} fps"),hz/mult):
+                        choices<3?L("4× 画面不稳定，暂不开放","4× unstable, not available"):"";
+                    Row(3,L("插帧倍数","Multiplier"),"2×|3×|4×",Mathf.Clamp(mult-2,0,2),
+                        i=>Control.SetMultiplier(i+2),busy||gen<0,multHint,choices);
                     int scale=fixture?70:draftMask==OfxrClient.NativeScale?(int)draft.reserved:Api.Scale;
                     Range(4,L("插帧处理分辨率","FG resolution"),scale,25,100,100,OfxrClient.NativeScale,off||gen!=1||scale<=0,true,gen!=1||scale<=0);
                     break;

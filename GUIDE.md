@@ -37,7 +37,7 @@ The shortcut shows no message if launching fails. If nothing happens, open Setup
 
 On your first visit, complete VaM's own first-run prompts. Then press B or Y to open VaM's menu and select **RenderX** on the right.
 
-- **Frames**: start with Hybrid, then try DLSS FG. If camera motion data is lost, generation switches back to Hybrid automatically.
+- **Frames**: start with Hybrid, then try DLSS FG. The default multiplier is 2X. If the game cannot reach half of the headset refresh rate, try 3X, at the cost of more input delay. If camera motion data is lost, generation switches back to Hybrid automatically.
 - **DLSS NR**: installing a runtime does not turn NR on. Enable it yourself and start with a low processing resolution.
 - **Overlay**: shows game FPS, output FPS and status. Headset Hz is the display target, not the measured frame rate.
 

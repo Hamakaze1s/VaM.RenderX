@@ -51,7 +51,7 @@ namespace RenderX
             public ulong telemetryMs;
         }
 
-        public const uint GenerationPaused = 2;
+        public const uint GenerationPaused = 2, MultiFrameUnsupported = 16;
 
         // OFXR's GenerationState values in which a guided generator falls back for lack of usable guides
         // (xrfg::is_guide_fallback_state): missing_motion, missing_depth, invalid_guides, invalid_stereo,
@@ -75,8 +75,13 @@ namespace RenderX
         public bool HasMeter => meterFn != null;
         public int Scale { get; private set; }
         public int Meter(int mask,bool zh,int x,int y,int opacity=100,int size=100) => HasMeterStyle ? styleFn(mask,zh?1:0,x,y,opacity,size) : HasMeter ? meterFn(mask,zh?1:0,x,y) : -1;
-        // Private queue discriminator, never passed to the V4 ABI.
-        public const ulong NativeScale = 1ul << 63;
+        // Private queue discriminators, never passed to the V4 ABI.
+        public const ulong NativeScale = 1ul << 63, FrameMultiplier = 1ul << 62;
+        // V10: multiplier of the active backend (OFXR stores one per backend) and the DLSS FG limit the session queried.
+        private ScaleFn multiplierFn;
+        public bool HasMultiplier => multiplierFn != null;
+        public int Multiplier { get; private set; }   // requested; 0 without V10
+        public int DlssMax { get; private set; }      // 0 until a DLSS FG session reports its limit
         private StatusFn statusFn;
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NrStatusFn(out uint init, out uint create);
         private NrStatusFn nrStatusFn;
@@ -172,6 +177,14 @@ namespace RenderX
             ulong ignored;
             int scale = scaleFn == null ? 0 : scaleFn(0,s.revision,out ignored);
             differs |= scale != Scale;
+            int packed = multiplierFn == null ? 0 : multiplierFn(0, s.revision, out ignored);
+            if (packed >= 0)
+            {
+                int m = packed & 0xff, max = packed >> 8;
+                differs |= m != Multiplier || max != DlssMax;
+                Multiplier = m;
+                DlssMax = max;
+            }
             differs |= UpdateNr(s, now);
             Scale = scale;
             Current = s;
@@ -278,6 +291,8 @@ namespace RenderX
             if (style != IntPtr.Zero) styleFn = (MeterStyleFn)Marshal.GetDelegateForFunctionPointer(style,typeof(MeterStyleFn));
             var meter = GetProcAddress(module,"OFXR_RenderXMeterV6");
             if (scale != IntPtr.Zero) scaleFn = (ScaleFn)Marshal.GetDelegateForFunctionPointer(scale,typeof(ScaleFn));
+            var multiplier = GetProcAddress(module,"OFXR_RenderXMultiplierV10");
+            if (multiplier != IntPtr.Zero) multiplierFn = (ScaleFn)Marshal.GetDelegateForFunctionPointer(multiplier,typeof(ScaleFn));
             if (meter != IntPtr.Zero) meterFn = (MeterFn)Marshal.GetDelegateForFunctionPointer(meter,typeof(MeterFn));
             IdentifyModel(module);
             Available = true;
@@ -342,7 +357,12 @@ namespace RenderX
                 }
                 ulong revision = 0;
                 int r;
-                try { r = next.mask == NativeScale ? scaleFn((int)next.reserved,next.baseRevision,out revision) : requestFn(ref next, out revision); }
+                try
+                {
+                    r = next.mask == NativeScale ? scaleFn((int)next.reserved,next.baseRevision,out revision) :
+                        next.mask == FrameMultiplier ? multiplierFn((int)next.reserved,next.baseRevision,out revision) :
+                        requestFn(ref next, out revision);
+                }
                 catch (Exception) { r = 0; }
                 if (r == 1) Interlocked.Exchange(ref lastRevision, (long)revision);
                 lastResult = r;

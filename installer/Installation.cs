@@ -72,6 +72,8 @@ namespace RenderX.Setup
                 previous = File.ReadAllLines(At(Receipt));
                 if (previous.Length != 5 || previous[0] != "RenderX/1" ||
                     !((previous[1] == BuildVersion.Display && previous[4] == Bridge) ||
+                      (previous[1] == "v0.1.0-alpha.4" && previous[4] == Bridge) ||   // local test build, never published
+                      (previous[1] == "v0.1.0-alpha.3" && previous[4] == Bridge) ||
                       (previous[1] == "v0.1.0-alpha.2" && previous[4] == Alpha2Bridge) ||
                       (previous[1] == "v0.1.0-alpha.1" && previous[4] == Alpha1Bridge)) ||
                     Hash(At(Backup)) != Original) throw new IOException("Invalid install record or original backup.");
