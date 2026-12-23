@@ -16,8 +16,10 @@ namespace RenderX
         private System.Collections.IEnumerator InstallTouch(string mode)
         {
             while (!SuperController.singleton) yield return null;
-            if (SuperController.singleton.isOpenVR && !SuperController.singleton.isOVR)
-                TouchInput.Install(Logger,mode);
+            if (!SuperController.singleton.isOpenVR || SuperController.singleton.isOVR) yield break;
+            // An API missing from an older loader fails while Install itself is compiled, before its own handler.
+            try { TouchInput.Install(Logger,mode); }
+            catch(Exception ex) { Logger.LogWarning("Touch compatibility unavailable: "+ex); }
         }
 
         private void Awake()

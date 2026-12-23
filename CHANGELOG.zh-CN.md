@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) · [使用指南](GUIDE.zh-CN.md)
 
+## [v0.1.0-alpha.6](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.6) · 2026-12-23
+
+- 修复在 5.4.5 等旧版 BepInEx 5 上，Touch 手柄兼容不生效的问题。表现为即使设置了 `Thumbstick = SwapAxis`，按下摇杆也没有切换。无需更新 BepInEx。
+- 支持从 alpha.1、alpha.2、alpha.3 或 alpha.5 原地升级，保留现有配置与 NR 运行库。
+
 ## [v0.1.0-alpha.5](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.5) · 2026-12-23
 
 - 混合插帧和 DLSS FG 新增 3 倍插帧。适合头显为 90 或 120 Hz、游戏帧率达不到刷新率一半的情况。4 倍画面尚不稳定，暂不开放。

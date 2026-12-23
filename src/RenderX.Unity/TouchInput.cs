@@ -64,7 +64,7 @@ namespace RenderX
                         After("GetTeleport"+action+side,nameof(Teleport));
                 }
                 var adjust=AccessTools.Method(typeof(LookInputModule),"TryAdjustSliderByThumbstick");
-                hooks.Patch(adjust,prefix:Patch(nameof(BeforeScroll)),finalizer:Patch(nameof(AfterScroll)));
+                hooks.CreateProcessor(adjust).AddPrefix(Patch(nameof(BeforeScroll))).AddFinalizer(Patch(nameof(AfterScroll))).Patch();
                 log.LogInfo("Touch compatibility ready, stick="+mode);
             } catch(Exception ex) {
                 Remove();
@@ -72,10 +72,12 @@ namespace RenderX
             }
         }
 
+        // Go through PatchProcessor: calls to Harmony.Patch bind to a six-argument overload
+        // that the Harmony in older BepInEx 5 (5.4.5) does not have.
         static HarmonyMethod Patch(string method) { return new HarmonyMethod(typeof(TouchInput),method); }
         static void After(string name,string callback)
         {
-            hooks.Patch(AccessTools.Method(typeof(SuperController),name),postfix:Patch(callback));
+            hooks.CreateProcessor(AccessTools.Method(typeof(SuperController),name)).AddPostfix(Patch(callback)).Patch();
         }
         internal static void Remove()
         {

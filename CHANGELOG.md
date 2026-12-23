@@ -2,6 +2,11 @@
 
 [简体中文](CHANGELOG.zh-CN.md) · [User guide](GUIDE.md)
 
+## [v0.1.0-alpha.6](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.6) · 2026-12-23
+
+- Fixed Touch controller support not starting with older BepInEx 5 versions such as 5.4.5. Pressing a thumbstick did nothing there, even with `Thumbstick = SwapAxis`. BepInEx does not need to be updated.
+- Upgrade directly from alpha.1, alpha.2, alpha.3 or alpha.5 while keeping settings and NR runtimes.
+
 ## [v0.1.0-alpha.5](https://github.com/Hamakaze1s/VaM.RenderX/releases/tag/v0.1.0-alpha.5) · 2026-12-23
 
 - Added 3X frame generation for Hybrid and DLSS FG. It helps when the headset runs at 90 or 120 Hz and the game cannot reach half of that. 4X stays disabled because its picture is not stable yet.
